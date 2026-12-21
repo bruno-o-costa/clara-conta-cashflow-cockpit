@@ -1,0 +1,6 @@
+{
+  "name": "clara-conta-cashflow-cockpit",
+  "private": true,
+  "description": "Working prototype: corporate payment account, payables and receivables cashflow cockpit (sample data)",
+  "scripts": { "test": "node --test tests/finance.test.js" }
+}

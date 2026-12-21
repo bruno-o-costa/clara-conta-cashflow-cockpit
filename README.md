@@ -1,0 +1,92 @@
+# Clara Conta — Cashflow Cockpit (prototype)
+
+A working prototype of the product I would want a Brazilian company to open
+every morning: its payment account, its payables and its receivables in one
+place, with a 12-week cash forecast that reacts to every decision.
+
+Built in December 2026 as a hands-on product exercise, with AI coding
+assistance, on sample data. Independent prototype — no affiliation with
+Clara, no real customer data, no production rails.
+
+## The product thesis
+
+Corporate cards win the spend. The account wins the company. A business that
+receives Pix charges, boletos and card settlements into the same account it
+pays suppliers from stops reconciling three systems — and the platform earns
+deposits, payment volume and the data to underwrite credit on receivables.
+
+The three product lines only compound if the customer sees them as one cash
+position. So the home screen is not a balance; it is a forecast, plus the
+decisions that change it:
+
+- **Account & Pix** — balance, per-user Pix limits, approval policy by amount.
+- **Payables** — approval queue with the three classic AP risk patterns
+  flagged before payment: duplicate invoice, supplier bank-account change,
+  amount outlier vs. that supplier's history.
+- **Receivables** — Pix cobrança, boleto and card settlements, with
+  anticipation priced transparently against the alternative the customer
+  actually has (overdraft), not against zero.
+- **Insights with the math shown** — every recommendation names its numbers:
+  early-pay discount annualized vs. CDI, anticipation cost vs. cheque
+  especial, the week cash gets tight. An AI layer the finance team cannot
+  audit is an AI layer they switch off.
+
+## Run it
+
+No build step, no dependencies. Open `index.html`, or serve the folder:
+
+```bash
+python3 -m http.server 8000
+# http://localhost:8000
+```
+
+## Test it
+
+The money math lives in `src/finance.js` as pure functions, separated from
+the UI so it can be tested without a browser:
+
+```bash
+npm test        # node --test tests/finance.test.js
+```
+
+Covered: anticipation discounting, overdraft comparison, early-pay
+annualized return, weekly forecast bucketing (with and without
+anticipation), approval tiers, duplicate/bank-change risk flags, and
+insight generation.
+
+## Structure
+
+```
+index.html          page shell
+styles.css          styling, no framework
+src/data.js         fictional company, payables, receivables
+src/finance.js      pure financial logic (tested)
+src/app.js          rendering + interactions + audit trail
+tests/              node:test suite for finance.js
+docs/product-notes.md  decisions, metrics, risks, next steps
+```
+
+## What I deliberately left out
+
+- **Real rails.** Pix, boleto and card settlement are simulated. In
+  production each line has its own regulatory perimeter (BCB Pix rules,
+  boleto registration, receivables registry) and its own failure modes;
+  pretending otherwise in a prototype would be dishonest.
+- **A backend.** State lives in memory; every action writes to an audit
+  trail in the UI because in a payment account the audit trail *is* a
+  product feature, not a log file.
+- **A framework.** Vanilla JS keeps the prototype reviewable end-to-end in
+  one sitting — the point is product and financial logic, not tooling.
+
+## Next steps if this were real
+
+1. Open Finance ingestion so the forecast includes accounts held elsewhere —
+   the forecast is only trusted if it is complete.
+2. Receivables-backed credit limits priced from actual settlement history,
+   with anticipation as the first, simplest credit product.
+3. Payables automation from invoice capture (NF-e) with the approval policy
+   and risk flags above as the control layer.
+4. PF/MEI account expansion reusing the same forecast core with a different
+   policy and limits model.
+
+See `docs/product-notes.md` for the reasoning, target metrics and risks.

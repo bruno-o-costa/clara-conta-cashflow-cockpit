@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clara Conta — Cashflow Cockpit (protótipo)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>Conta PJ · Cashflow Cockpit</h1>
+      <p class="subtitle" id="company-name"></p>
+    </div>
+    <span class="badge">Protótipo · dados fictícios</span>
+  </header>
+
+  <main>
+    <section class="kpis" id="kpis"></section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Forecast de caixa — 12 semanas</h2>
+        <label class="toggle">
+          <input type="checkbox" id="anticipate-toggle" />
+          Antecipar recebíveis de cartão
+        </label>
+      </div>
+      <div id="forecast-chart"></div>
+      <p class="hint" id="forecast-note"></p>
+    </section>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Payables — fila de aprovação</h2>
+        <div id="payables"></div>
+      </section>
+
+      <section class="card">
+        <h2>Receivables</h2>
+        <div id="receivables"></div>
+        <form id="new-charge" class="charge-form">
+          <h3>Nova cobrança Pix</h3>
+          <input name="payer" placeholder="Cliente" required />
+          <input name="amount" type="number" min="1" step="any" placeholder="Valor (R$)" required />
+          <input name="dueInDays" type="number" min="0" max="120" placeholder="Vence em (dias)" required />
+          <button type="submit">Emitir cobrança</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2>Insights — com a conta aberta</h2>
+      <div id="insights" class="insights"></div>
+    </section>
+
+    <section class="card">
+      <h2>Trilha de auditoria</h2>
+      <ul id="audit" class="audit"><li class="hint">Nenhuma ação ainda. Aprove ou rejeite um pagamento para ver o registro.</li></ul>
+    </section>
+  </main>
+
+  <footer>
+    Protótipo independente construído para demonstrar produto, lógica financeira e processo de construção.
+    Sem afiliação com a Clara; nenhum dado real.
+  </footer>
+
+  <script src="src/finance.js"></script>
+  <script src="src/data.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>

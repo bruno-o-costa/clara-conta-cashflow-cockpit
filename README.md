@@ -8,6 +8,8 @@ Built in December 2026 as a hands-on product exercise, with AI coding
 assistance, on sample data. Independent prototype — no affiliation with
 Clara, no real customer data, no production rails.
 
+**Live demo:** https://bruno-o-costa.github.io/clara-conta-cashflow-cockpit/
+
 ## The product thesis
 
 Corporate cards win the spend. The account wins the company. A business that
@@ -33,7 +35,10 @@ decisions that change it:
 
 ## Run it
 
-No build step, no dependencies. Open `index.html`, or serve the folder:
+Fastest: open the [live demo](https://bruno-o-costa.github.io/clara-conta-cashflow-cockpit/).
+
+Locally, no build step and no dependencies — serve the folder (opening
+`index.html` directly will not load the separate CSS/JS in every browser):
 
 ```bash
 python3 -m http.server 8000
@@ -64,6 +69,8 @@ src/finance.js      pure financial logic (tested)
 src/app.js          rendering + interactions + audit trail
 tests/              node:test suite for finance.js
 docs/product-notes.md  decisions, metrics, risks, next steps
+docs/learning-log.md   what I knew, what I learned building this, open gaps
+docs/guia-de-estudo.md study notes (PT-BR) behind the learning log
 ```
 
 ## What I deliberately left out

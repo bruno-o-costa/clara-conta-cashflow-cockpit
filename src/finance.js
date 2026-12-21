@@ -167,6 +167,35 @@
       }
     });
 
+    pendingPayables.forEach(function (p) {
+      if (p.riscoSacado) {
+        var rs = riscoSacado(p.amount, Math.max(p.dueInDays, 30), state.anchorRate, state.supplierOwnRate);
+        out.push({
+          kind: "payables",
+          title: "Risco sacado: " + p.supplier + " economiza " + formatBRL(rs.supplierSaving),
+          body:
+            "Confirmando a nota, o fornecedor antecipa a " +
+            (state.anchorRate * 100).toFixed(1).replace(".", ",") +
+            "% a.m. (seu crédito) em vez de " +
+            (state.supplierOwnRate * 100).toFixed(1).replace(".", ",") +
+            "% a.m. sozinho — e você mantém o prazo de pagamento.",
+        });
+      }
+    });
+
+    var age = aging(state.receivables);
+    var overdue = age.late1to15 + age.late16to30 + age.lateOver30;
+    if (overdue > 0) {
+      out.push({
+        kind: "receivables",
+        title: formatBRL(overdue) + " vencidos aguardando régua",
+        body:
+          formatBRL(age.late1to15) + " até 15 dias (lembrete e 2ª via resolvem a maioria), " +
+          formatBRL(age.late16to30) + " entre 16 e 30 dias (contato direto) e " +
+          formatBRL(age.lateOver30) + " acima de 30 dias (negativação/protesto).",
+      });
+    }
+
     var weeks = forecast(state.balance, state.receivables, state.payables, 12, {});
     var lowest = weeks.reduce(function (min, w) {
       return w.closingBalance < min.closingBalance ? w : min;
@@ -183,8 +212,118 @@
     return out;
   }
 
+  // Pix cobrança com vencimento (COBV): the amount due is computed when the
+  // payer reads the dynamic QR code, not when the charge is issued. Early
+  // payment earns the configured discount; late payment adds a one-off fine
+  // (multa) plus monthly interest (juros de mora) pro-rated by days late.
+  function cobvAmount(charge, payInDays) {
+    var daysLate = payInDays - charge.dueInDays;
+    if (daysLate <= 0) {
+      var discount = charge.earlyDiscountPct ? charge.amount * charge.earlyDiscountPct : 0;
+      return { total: charge.amount - discount, discount: discount, fine: 0, interest: 0, daysLate: 0 };
+    }
+    var fine = charge.amount * (charge.finePct || 0);
+    var interest = charge.amount * ((charge.lateInterestMonthly || 0) / 30) * daysLate;
+    return {
+      total: charge.amount + fine + interest,
+      discount: 0,
+      fine: fine,
+      interest: interest,
+      daysLate: daysLate,
+    };
+  }
+
+  // Collection cadence (régua de cobrança): the next action depends on where
+  // the title sits relative to its due date. Friction delinquency (forgot,
+  // expired boleto) is cured by reminders and easy reissue; structural
+  // delinquency needs renegotiation or protest. The cadence separates them.
+  function collectionAction(receivable) {
+    if (receivable.status !== "open") return "—";
+    var d = receivable.dueInDays;
+    if (d > 3) return "aguardar";
+    if (d >= 0) return "lembrete pré-vencimento";
+    if (d >= -5) return "lembrete + 2ª via Pix";
+    if (d >= -15) return "contato direto + proposta de acordo";
+    if (d >= -30) return "negativação / protesto";
+    return "cobrança jurídica";
+  }
+
+  // Aging buckets for open receivables: where the money is stuck.
+  function aging(receivables) {
+    var buckets = { current: 0, late1to15: 0, late16to30: 0, lateOver30: 0 };
+    receivables.forEach(function (r) {
+      if (r.status !== "open") return;
+      if (r.dueInDays >= 0) buckets.current += r.amount;
+      else if (r.dueInDays >= -15) buckets.late1to15 += r.amount;
+      else if (r.dueInDays >= -30) buckets.late16to30 += r.amount;
+      else buckets.lateOver30 += r.amount;
+    });
+    return buckets;
+  }
+
+  // Card receivables agenda (agenda de recebíveis): settlement units (URs)
+  // grouped by acquirer, brand and settlement date, registered with a BCB
+  // registrar (Núclea/CIP, CERC, TAG, B3). Only the unencumbered share
+  // (sem gravame) can be anticipated or pledged to a new lender.
+  function agendaSummary(receivables) {
+    var units = {};
+    receivables.forEach(function (r) {
+      if (r.type !== "cartao" || r.status !== "open") return;
+      var key = r.acquirer + " · " + r.brand + " · D+" + r.dueInDays;
+      if (!units[key]) units[key] = { unit: key, gross: 0, encumbered: 0, free: 0 };
+      var encumbered = r.amount * (r.encumberedPct || 0);
+      units[key].gross += r.amount;
+      units[key].encumbered += encumbered;
+      units[key].free += r.amount - encumbered;
+    });
+    return Object.values(units);
+  }
+
+  // Risco sacado (reverse factoring / confirming): the supplier anticipates
+  // at a rate priced on the anchor buyer's credit, not its own. The saving
+  // vs. discounting the duplicate alone is the product's reason to exist;
+  // the anchor keeps its payment term and confirms the invoice.
+  function riscoSacado(amount, days, anchorMonthlyRate, supplierMonthlyRate) {
+    var viaAnchor = anticipation(amount, anchorMonthlyRate, days);
+    var onItsOwn = anticipation(amount, supplierMonthlyRate, days);
+    return {
+      supplierReceives: viaAnchor.net,
+      costViaAnchor: viaAnchor.discount,
+      costOnItsOwn: onItsOwn.discount,
+      supplierSaving: onItsOwn.discount - viaAnchor.discount,
+    };
+  }
+
+  // Working-capital cycle: DSO (days to collect), DPO (days to pay) and the
+  // cash conversion cycle between them, given inventory days. This is the
+  // number that connects payables and receivables strategy: every day of
+  // DSO removed or DPO added at constant terms is cash released.
+  function workingCapital(state) {
+    var openReceivables = state.receivables
+      .filter(function (r) { return r.status === "open"; })
+      .reduce(function (s, r) { return s + r.amount; }, 0);
+    var openPayables = state.payables
+      .filter(function (p) { return p.status === "pending" || p.status === "approved"; })
+      .reduce(function (s, p) { return s + p.amount; }, 0);
+    var dso = (openReceivables / state.monthlyRevenue) * 30;
+    var dpo = (openPayables / state.monthlyCosts) * 30;
+    return {
+      dso: dso,
+      dpo: dpo,
+      inventoryDays: state.inventoryDays,
+      cashConversionCycle: dso + state.inventoryDays - dpo,
+      cashPerDayOfDso: state.monthlyRevenue / 30,
+    };
+  }
+
   var api = {
     formatBRL: formatBRL,
+    cobvAmount: cobvAmount,
+    collectionAction: collectionAction,
+    aging: aging,
+    agendaSummary: agendaSummary,
+    riscoSacado: riscoSacado,
+    workingCapital: workingCapital,
     anticipation: anticipation,
     overdraftCost: overdraftCost,
     earlyPayAnnualizedReturn: earlyPayAnnualizedReturn,

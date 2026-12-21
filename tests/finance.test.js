@@ -80,6 +80,58 @@ test("duplicate invoice and bank-account change are flagged", () => {
   assert.deepEqual(F.payableRisks(clean, state.payables), []);
 });
 
+test("COBV computes discount early and fine plus interest late", () => {
+  const charge = { amount: 100000, dueInDays: 10, finePct: 0.02, lateInterestMonthly: 0.01, earlyDiscountPct: 0.01 };
+  assert.equal(F.cobvAmount(charge, 5).total, 99000);
+  const late = F.cobvAmount(charge, 25);
+  assert.equal(late.daysLate, 15);
+  assert.equal(late.fine, 2000);
+  assert.ok(Math.abs(late.interest - 500) < 0.01);
+  assert.ok(Math.abs(late.total - 102500) < 0.01);
+});
+
+test("collection cadence escalates with days overdue", () => {
+  const at = (dueInDays) => F.collectionAction({ status: "open", dueInDays });
+  assert.equal(at(10), "aguardar");
+  assert.equal(at(2), "lembrete pré-vencimento");
+  assert.equal(at(-3), "lembrete + 2ª via Pix");
+  assert.equal(at(-10), "contato direto + proposta de acordo");
+  assert.equal(at(-20), "negativação / protesto");
+  assert.equal(at(-45), "cobrança jurídica");
+});
+
+test("aging separates current from overdue buckets", () => {
+  const age = F.aging(state.receivables);
+  assert.ok(age.current > 0);
+  assert.equal(age.late1to15, 38700);
+  assert.equal(age.late16to30, 52100);
+  assert.equal(age.lateOver30, 0);
+});
+
+test("agenda summary splits encumbered from free card receivables", () => {
+  const units = F.agendaSummary(state.receivables);
+  assert.equal(units.length, 2);
+  const visa = units.find((u) => u.unit.includes("Visa"));
+  assert.equal(visa.gross, 142800);
+  assert.ok(Math.abs(visa.encumbered - 57120) < 0.01);
+  assert.ok(Math.abs(visa.free - 85680) < 0.01);
+});
+
+test("risco sacado is cheaper for the supplier than discounting alone", () => {
+  const rs = F.riscoSacado(100000, 60, state.anchorRate, state.supplierOwnRate);
+  assert.ok(rs.costViaAnchor < rs.costOnItsOwn);
+  assert.ok(rs.supplierSaving > 3000);
+  assert.ok(rs.supplierReceives > 97000);
+});
+
+test("working capital connects DSO, DPO and the cash cycle", () => {
+  const wc = F.workingCapital(state);
+  assert.ok(wc.dso > 20 && wc.dso < 30);
+  assert.ok(wc.dpo > 15 && wc.dpo < 25);
+  assert.ok(Math.abs(wc.cashConversionCycle - (wc.dso + wc.inventoryDays - wc.dpo)) < 0.001);
+  assert.ok(wc.cashPerDayOfDso > 30000);
+});
+
 test("insights explain themselves with numbers", () => {
   const list = F.insights(state);
   assert.ok(list.length >= 3);

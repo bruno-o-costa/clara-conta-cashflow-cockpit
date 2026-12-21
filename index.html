@@ -30,6 +30,12 @@
       <p class="hint" id="forecast-note"></p>
     </section>
 
+    <section class="card">
+      <h2>Capital de giro — os dois lados na mesma conta</h2>
+      <div id="working-capital" class="kpis"></div>
+      <p class="hint" id="wc-note"></p>
+    </section>
+
     <div class="grid">
       <section class="card">
         <h2>Payables — fila de aprovação</h2>
@@ -46,6 +52,18 @@
           <input name="dueInDays" type="number" min="0" max="120" placeholder="Vence em (dias)" required />
           <button type="submit">Emitir cobrança</button>
         </form>
+      </section>
+    </div>
+
+    <div class="grid">
+      <section class="card">
+        <h2>Agenda de recebíveis de cartão (URs)</h2>
+        <div id="agenda"></div>
+        <p class="hint">Unidades de recebíveis registradas em registradora autorizada pelo BCB. Só a parcela livre (sem gravame) pode ser antecipada ou dada em garantia a outro financiador.</p>
+      </section>
+      <section class="card">
+        <h2>Régua de cobrança</h2>
+        <div id="collection"></div>
       </section>
     </div>
 

@@ -92,8 +92,12 @@
         ? '<div class="actions"><button class="approve" data-approve="' + p.id + '">Aprovar</button>' +
           '<button data-reject="' + p.id + '">Rejeitar</button></div>'
         : '<span class="tag status">aprovado</span>';
+      var matchNote = p.match ? " · match pedido×NF×recebimento: " + p.match : "";
+      var ddaNote = p.dda ? " · boleto no DDA" : "";
+      var rsNote = p.riscoSacado ? " · risco sacado disponível ao fornecedor" : "";
       return '<div class="row"><div><div class="main">' + p.supplier + tags + "</div>" +
-        '<div class="meta">' + p.invoice + " · " + p.method + " · vence em " + p.dueInDays + " dias · " +
+        '<div class="meta">' + p.invoice + " · " + p.method + " · vence em " + p.dueInDays + " dias" +
+        matchNote + ddaNote + rsNote + " · " +
         '<span class="tag tier">' + tierLabels[tier] + "</span></div>" + actions + "</div>" +
         '<div class="amount">' + F.formatBRL(p.amount) + "</div></div>";
     }).join("") || '<p class="hint">Nada aguardando aprovação.</p>';
@@ -123,8 +127,53 @@
         var ant = F.anticipation(r.amount, state.anticipationRate, r.dueInDays);
         extra = " · antecipar hoje libera " + F.formatBRL(ant.net) + " (custo " + F.formatBRL(ant.discount) + ")";
       }
+      var dueNote = r.dueInDays >= 0 ? "vence em " + r.dueInDays + " dias" : "vencido há " + Math.abs(r.dueInDays) + " dias";
+      var cobvNote = "";
+      if (r.finePct) {
+        var today = F.cobvAmount(r, 0);
+        cobvNote = " · pagando hoje: " + F.formatBRL(today.total) +
+          (today.daysLate ? " (multa " + F.formatBRL(today.fine) + " + juros " + F.formatBRL(today.interest) + ")" : "");
+      }
+      var txidNote = r.txid ? " · txid " + r.txid : "";
       return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
-        '<div class="meta">' + typeLabels[r.type] + " · vence em " + r.dueInDays + " dias" + extra + "</div></div>" +
+        '<div class="meta">' + typeLabels[r.type] + " · " + dueNote + txidNote + cobvNote + extra + "</div></div>" +
+        '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
+    }).join("");
+  }
+
+  function renderWorkingCapital() {
+    var wc = F.workingCapital(state);
+    el("working-capital").innerHTML = [
+      ["DSO — dias para receber", Math.round(wc.dso) + " dias", "Recebíveis abertos ÷ receita mensal"],
+      ["Estoque", wc.inventoryDays + " dias", "Premissa da operação"],
+      ["DPO — dias para pagar", Math.round(wc.dpo) + " dias", "Payables abertos ÷ custos mensais"],
+      ["Ciclo de conversão de caixa", Math.round(wc.cashConversionCycle) + " dias", "DSO + estoque − DPO"],
+    ].map(function (k) {
+      return '<div class="kpi"><div class="label">' + k[0] + '</div><div class="value">' + k[1] +
+        '</div><div class="note">' + k[2] + "</div></div>";
+    }).join("");
+    el("wc-note").textContent =
+      "Cada dia de DSO a menos libera cerca de " + F.formatBRL(wc.cashPerDayOfDso) +
+      " de caixa — é por isso que régua de cobrança e Pix cobrança são produto de capital de giro, não só de cobrança.";
+  }
+
+  function renderAgenda() {
+    el("agenda").innerHTML = F.agendaSummary(state.receivables).map(function (u) {
+      return '<div class="row"><div><div class="main">' + u.unit + "</div>" +
+        '<div class="meta">bruto ' + F.formatBRL(u.gross) + " · com gravame " + F.formatBRL(u.encumbered) +
+        " · livre " + F.formatBRL(u.free) + "</div></div>" +
+        '<div class="amount">' + F.formatBRL(u.free) + "</div></div>";
+    }).join("");
+  }
+
+  function renderCollection() {
+    var open = state.receivables
+      .filter(function (r) { return r.status === "open" && r.type !== "cartao"; })
+      .sort(function (a, b) { return a.dueInDays - b.dueInDays; });
+    el("collection").innerHTML = open.map(function (r) {
+      var dueNote = r.dueInDays >= 0 ? "vence em " + r.dueInDays + "d" : "vencido há " + Math.abs(r.dueInDays) + "d";
+      return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
+        '<div class="meta">' + dueNote + " · próxima ação: " + F.collectionAction(r) + "</div></div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
   }
@@ -144,8 +193,11 @@
     el("company-name").textContent = state.company + " · conta PJ, payables e receivables num lugar só";
     renderKpis();
     renderForecast();
+    renderWorkingCapital();
     renderPayables();
     renderReceivables();
+    renderAgenda();
+    renderCollection();
     renderInsights();
     renderAudit();
   }

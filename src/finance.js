@@ -316,6 +316,136 @@
     };
   }
 
+
+  // Prescriptive forecast (v3, discovery-driven): a chart that only shows
+  // the hole is not a product. Given a safety buffer (payroll + rent +
+  // taxes), find the tight week, size the gap, and rank the levers that
+  // close it by cost in BRL per real covered — cheapest first, overdraft
+  // (cheque especial) always last. Every lever names its numbers.
+  function prescriptiveForecast(state, weeks, options) {
+    var opts = options || {};
+    var receivables = state.receivables.map(function (r) {
+      if (!opts.delayDays || r.type === "cartao" || r.status !== "open") return r;
+      var copy = Object.assign({}, r);
+      copy.dueInDays = r.dueInDays + opts.delayDays;
+      return copy;
+    });
+    var buckets = forecast(state.balance, receivables, state.payables, weeks || 13, {});
+    var tight = buckets.reduce(function (m, w) {
+      return w.closingBalance < m.closingBalance ? w : m;
+    }, buckets[0]);
+    var buffer = state.safetyBuffer || 0;
+    var gap = Math.max(0, buffer - tight.closingBalance);
+    var horizonDays = Math.max(tight.week * 7, 7);
+
+    var freeCard = agendaSummary(state.receivables).reduce(function (s, u) { return s + u.free; }, 0);
+    var cardDays = 30;
+    var ant = anticipation(Math.min(freeCard, gap || freeCard), state.anticipationRate, cardDays);
+
+    var overdue = aging(state.receivables);
+    var overdueTotal = overdue.late1to15 + overdue.late16to30 + overdue.lateOver30;
+    var expectedRecovery = overdueTotal * 0.7; // cadence recovery assumption, stated in UI
+
+    var negotiable = state.payables
+      .filter(function (x) { return x.status === "pending" && x.dueInDays >= 0 && x.dueInDays <= horizonDays; })
+      .reduce(function (s, x) { return s + x.amount; }, 0);
+
+    var levers = [
+      {
+        id: "cobrar-vencidos",
+        title: "Cobrar vencidos com a régua de WhatsApp",
+        covers: Math.min(expectedRecovery, gap),
+        cost: 0,
+        detail: formatBRL(overdueTotal) + " vencidos; assumindo 70% de recuperação com lembrete + 2ª via Pix, entram " + formatBRL(expectedRecovery) + " sem custo financeiro.",
+      },
+      {
+        id: "antecipar-ur-livre",
+        title: "Antecipar só a parcela livre das URs de cartão",
+        covers: Math.min(ant.net, gap),
+        cost: ant.discount,
+        detail: formatBRL(freeCard) + " livres de gravame; antecipar o necessário a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m. custa " + formatBRL(ant.discount) + ".",
+      },
+      {
+        id: "negociar-fornecedor",
+        title: "Renegociar vencimento de fornecedores da janela",
+        covers: Math.min(negotiable, gap),
+        cost: 0,
+        detail: formatBRL(negotiable) + " em payables pendentes vencem até a semana do aperto; empurrar 15 dias com risco sacado mantém o fornecedor pago à vista no seu crédito.",
+      },
+      {
+        id: "capital-giro",
+        title: "Capital de giro pré-aprovado",
+        covers: gap,
+        cost: overdraftCost(gap, state.workingCapitalRate || 0.021, horizonDays),
+        detail: "Linha de giro a " + ((state.workingCapitalRate || 0.021) * 100).toFixed(1).replace(".", ",") + "% a.m. pelo período do aperto.",
+      },
+      {
+        id: "cheque-especial",
+        title: "Cheque especial (último recurso)",
+        covers: gap,
+        cost: overdraftCost(gap, state.overdraftRate, horizonDays),
+        detail: "A " + (state.overdraftRate * 100).toFixed(1).replace(".", ",") + "% a.m., é a alavanca mais cara — aparece aqui para ser evitada, não usada.",
+      },
+    ].filter(function (l) { return gap === 0 || l.covers > 0; });
+
+    levers.sort(function (a, b) {
+      var ca = a.covers > 0 ? a.cost / a.covers : Infinity;
+      var cb = b.covers > 0 ? b.cost / b.covers : Infinity;
+      return ca - cb;
+    });
+
+    return { buckets: buckets, tightWeek: tight.week, minBalance: tight.closingBalance, buffer: buffer, gap: gap, levers: levers };
+  }
+
+  // WhatsApp collection plan (v3): the cadence Brazilian finance teams
+  // actually run, from the company's own number, with the message written
+  // out — tone depends on why the client has not paid (forgot vs. no cash
+  // vs. structural), every message carries the payment link/2ª via and an
+  // opt-out, and every send is recorded. Friction delinquency is cured by
+  // making payment one tap; structural delinquency needs an agreement.
+  function collectionPlan(receivable) {
+    var d = receivable.dueInDays;
+    var profile = d >= 0 ? "preventivo" : d >= -5 ? "esqueceu" : d >= -15 ? "sem-caixa" : "estrutural";
+    var amount = formatBRL(cobvAmount(receivable, 0).total);
+    var firstName = receivable.payer.split(" ")[0];
+    var steps = [
+      { when: "D-3", channel: "WhatsApp da empresa", message: "Olá, " + firstName + "! Lembrete amigável: a cobrança de " + amount + " vence em breve. Pague pelo Pix copia e cola do link ou peça a 2ª via aqui mesmo. Responda SAIR para não receber lembretes." },
+      { when: "D0", channel: "WhatsApp da empresa", message: "Oi, " + firstName + ", hoje vence a cobrança de " + amount + ". O Pix já vem com multa/juros calculados na leitura, sem surpresa. Precisa de 2ª via? Responda 2." },
+      { when: "D+3", channel: "WhatsApp da empresa", message: firstName + ", notamos que a cobrança de " + amount + " ainda está aberta — acontece! Segue nova via Pix válida hoje. Se já pagou, desconsidere e nos envie o comprovante." },
+      { when: "D+7", channel: "WhatsApp + e-mail", message: "Olá, " + firstName + ". Para não acumular juros sobre os " + amount + ", podemos parcelar ou reagendar? Responda com a melhor data que a gente monta a proposta." },
+      { when: "D+15", channel: "Contato humano", message: "Conversa direta com o financeiro: entender se é disputa, falta de caixa ou processo interno, e registrar o acordo na conta." },
+      { when: "D+30", channel: "Negativação/protesto (com aviso prévio)", message: "Último aviso antes de negativação/protesto, com o valor atualizado e canal de acordo aberto." },
+    ];
+    var nextIndex = d > 3 ? 0 : d >= 0 ? 1 : d >= -5 ? 2 : d >= -15 ? 3 : d >= -30 ? 4 : 5;
+    return { profile: profile, amountDueToday: cobvAmount(receivable, 0).total, steps: steps, nextStep: steps[nextIndex] };
+  }
+
+  // Risk transparency (v3): the #1 complaint in social listening is not
+  // the block itself (PLD/KYC monitoring is a legal duty) — it is silence:
+  // no reason, no deadline, no human, payroll trapped. This model makes
+  // the review legible: what is under review, why (category), until when,
+  // which documents are missing, what partial release protects (payroll
+  // and taxes), and the human SLA. It never promises unblocking.
+  function riskStatus(state) {
+    var review = state.riskReview || {};
+    var underReview = review.amountUnderReview || 0;
+    var available = Math.max(0, state.balance - underReview);
+    var docs = review.documents || [];
+    var pendingDocs = docs.filter(function (d) { return d.status !== "enviado" && d.status !== "aprovado"; });
+    return {
+      status: review.status || "sem análise ativa",
+      reasonCategory: review.reasonCategory || null,
+      underReview: underReview,
+      available: available,
+      pctUnderReview: state.balance > 0 ? underReview / state.balance : 0,
+      deadlineHours: review.deadlineHours || null,
+      documents: docs,
+      pendingDocuments: pendingDocs.length,
+      partialRelease: review.partialRelease || [],
+      humanSla: review.humanSla || null,
+    };
+  }
+
   var api = {
     formatBRL: formatBRL,
     cobvAmount: cobvAmount,
@@ -331,6 +461,9 @@
     approvalTier: approvalTier,
     payableRisks: payableRisks,
     insights: insights,
+    prescriptiveForecast: prescriptiveForecast,
+    collectionPlan: collectionPlan,
+    riskStatus: riskStatus,
   };
 
   if (typeof module !== "undefined" && module.exports) {

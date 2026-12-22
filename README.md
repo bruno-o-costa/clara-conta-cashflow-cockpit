@@ -28,6 +28,19 @@ decisions that change it:
 - **Receivables** — Pix cobrança, boleto and card settlements, with
   anticipation priced transparently against the alternative the customer
   actually has (overdraft), not against zero.
+- **Prescriptive forecast (v3)** — 13 weeks against a safety buffer
+  (payroll + rent + taxes); when cash dips below it, the product ranks the
+  levers that close the gap by cost in BRL per real covered: collect
+  overdue titles, anticipate only the unencumbered share of card URs,
+  renegotiate supplier terms, working-capital line, overdraft last.
+  A stress toggle delays client payments by 15 days.
+- **WhatsApp collection cadence (v3)** — messages written out, tone by
+  debtor profile (forgot / no cash / structural), one-tap reissue, opt-out,
+  every send recorded in the audit trail.
+- **Risk transparency (v3)** — the #1 complaint against PJ accounts is
+  silent blocking. The prototype shows the PLD/KYC review legibly: reason
+  category, deadline, missing documents, partial release protecting
+  payroll and taxes, human SLA — without promising unblocking.
 - **Insights with the math shown** — every recommendation names its numbers:
   early-pay discount annualized vs. CDI, anticipation cost vs. cheque
   especial, the week cash gets tight. An AI layer the finance team cannot
@@ -71,6 +84,7 @@ tests/              node:test suite for finance.js
 docs/product-notes.md  decisions, metrics, risks, next steps
 docs/learning-log.md   what I knew, what I learned building this, open gaps
 docs/guia-de-estudo.md study notes (PT-BR) behind the learning log
+docs/glossario.md      PT-BR glossary of domain acronyms (AP, AR, UR...)
 ```
 
 ## What I deliberately left out

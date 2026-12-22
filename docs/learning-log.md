@@ -81,3 +81,24 @@ that, I used the build to close part of it. This log records how.
 - Risco sacado: FECAP and CVM circular references; Qive/Rivet market
   explainers.
 - Open Finance payment initiation for AP: Openi/Alcance explainers.
+
+
+## v3 — discovery before features (Dec 21, 2026)
+
+Before adding anything, I ran a discovery pass: social listening
+(Reclame Aqui), Serasa/Sebrae data, and a 19-player competitive map.
+Three findings changed the prototype:
+
+1. Free PJ account + unlimited Pix is a commodity (Cora, Inter, Nubank,
+   BTG). The intense pains are silent balance blocking, cash
+   unpredictability, and delinquency/collection — 8.9M companies in
+   default in Dec 2025 (Serasa).
+2. Kamino is closest to this prototype (account + AP + AR + card);
+   Clara is strong on card/AP with AR little declared — the gap this
+   role exists to fill. ERPs win on tax, lose on bank execution;
+   digital banks win on account/credit, lose on workflow.
+3. So v3 added the three differentiators nobody declares well:
+   prescriptive forecast with lever cost in BRL, a real WhatsApp
+   collection cadence, and risk-review transparency. Each is a pure,
+   tested function (`prescriptiveForecast`, `collectionPlan`,
+   `riskStatus`) — 21 tests now.

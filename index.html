@@ -18,16 +18,32 @@
   <main>
     <section class="kpis" id="kpis"></section>
 
+    <section class="card risk-card">
+      <div class="card-head">
+        <h2>Caixa sob risco — transparência da análise</h2>
+        <span class="tag status" id="risk-status-tag"></span>
+      </div>
+      <div id="risk-panel"></div>
+      <p class="hint">Bloqueio sem explicação é a reclamação nº 1 contra contas PJ. Aqui a análise de PLD/KYC é legível: motivo, prazo, documentos faltantes, liberação parcial para folha e impostos e canal humano com prazo — sem prometer desbloqueio.</p>
+    </section>
+
     <section class="card">
       <div class="card-head">
-        <h2>Forecast de caixa — 12 semanas</h2>
-        <label class="toggle">
-          <input type="checkbox" id="anticipate-toggle" />
-          Antecipar recebíveis de cartão
-        </label>
+        <h2>Forecast de caixa — 13 semanas, com prescrição</h2>
+        <span>
+          <label class="toggle">
+            <input type="checkbox" id="stress-toggle" />
+            Cenário: clientes atrasam 15 dias
+          </label>
+          <label class="toggle">
+            <input type="checkbox" id="anticipate-toggle" />
+            Antecipar recebíveis de cartão
+          </label>
+        </span>
       </div>
       <div id="forecast-chart"></div>
       <p class="hint" id="forecast-note"></p>
+      <div id="prescription"></div>
     </section>
 
     <section class="card">
@@ -62,7 +78,7 @@
         <p class="hint">Unidades de recebíveis registradas em registradora autorizada pelo BCB. Só a parcela livre (sem gravame) pode ser antecipada ou dada em garantia a outro financiador.</p>
       </section>
       <section class="card">
-        <h2>Régua de cobrança</h2>
+        <h2>Régua de cobrança — WhatsApp da empresa</h2>
         <div id="collection"></div>
       </section>
     </div>

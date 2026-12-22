@@ -139,3 +139,19 @@ button:hover { filter: brightness(0.97); }
 .audit li { margin-bottom: 5px; }
 
 footer { text-align: center; font-size: 12px; color: var(--muted); padding: 14px 18px 30px; }
+
+.risk-card { border-left: 4px solid var(--amber); }
+.risk-bar { height: 12px; border-radius: 999px; background: var(--accent-soft); overflow: hidden; margin: 10px 0 6px; }
+.risk-bar > div { height: 100%; background: var(--amber); }
+.doc-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.doc-row:last-child { border-bottom: none; }
+.lever { display: flex; justify-content: space-between; gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.lever:last-child { border-bottom: none; }
+.lever .rank { font-weight: 800; color: var(--accent); margin-right: 8px; }
+.lever .main { font-weight: 600; font-size: 14px; }
+.lever .meta { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.5; }
+.lever .cost { text-align: right; white-space: nowrap; font-size: 13px; }
+.lever .cost b { display: block; font-size: 15px; }
+details.plan { margin-top: 8px; font-size: 12px; color: var(--muted); }
+details.plan summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+details.plan li { margin-bottom: 7px; line-height: 1.5; }

@@ -6,6 +6,7 @@
   var F = window.Finance;
   var state = window.SampleData;
   var anticipate = false;
+  var stress = false;
 
   var typeLabels = {
     "pix-cobranca": "Pix cobrança",
@@ -35,7 +36,7 @@
     var openReceivables = state.receivables.filter(function (r) { return r.status === "open"; });
     var pending = state.payables.filter(function (p) { return p.status === "pending"; });
     var approved = state.payables.filter(function (p) { return p.status === "approved"; });
-    var weeks = F.forecast(state.balance, state.receivables, state.payables, 12, {
+    var weeks = F.forecast(state.balance, state.receivables, state.payables, 13, {
       anticipate: anticipate,
       anticipationRate: state.anticipationRate,
     });
@@ -45,7 +46,7 @@
       ["Saldo em conta", F.formatBRL(state.balance), "Limite Pix por usuário: " + F.formatBRL(state.pixLimitPerUser)],
       ["A receber (aberto)", F.formatBRL(sum(openReceivables)), openReceivables.length + " títulos · Pix, boleto e cartão"],
       ["A pagar (aprovado + pendente)", F.formatBRL(sum(approved) + sum(pending)), pending.length + " aguardando aprovação"],
-      ["Pior saldo em 12 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + (anticipate ? " · com antecipação" : " · sem antecipação")],
+      ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + (anticipate ? " · com antecipação" : " · sem antecipação")],
     ].map(function (k) {
       return '<div class="kpi"><div class="label">' + k[0] + '</div><div class="value">' + k[1] +
         '</div><div class="note">' + k[2] + "</div></div>";
@@ -53,7 +54,7 @@
   }
 
   function renderForecast() {
-    var weeks = F.forecast(state.balance, state.receivables, state.payables, 12, {
+    var weeks = F.forecast(state.balance, state.receivables, state.payables, 13, {
       anticipate: anticipate,
       anticipationRate: state.anticipationRate,
     });
@@ -80,6 +81,51 @@
       ? "Antecipando " + F.formatBRL(cardTotal) + " de recebíveis de cartão a " +
         (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m.: o caixa sobe hoje e o custo aparece no desconto."
       : "Ligue a antecipação para ver o efeito de trazer os recebíveis de cartão para hoje.";
+  }
+
+
+  function renderRisk() {
+    var rs = F.riskStatus(state);
+    el("risk-status-tag").textContent = rs.status + " · prazo " + rs.deadlineHours + "h";
+    var pct = Math.round(rs.pctUnderReview * 100);
+    var docs = rs.documents.map(function (d, i) {
+      var action = d.status === "pendente"
+        ? '<button data-doc="' + i + '">Enviar documento</button>'
+        : '<span class="tag tier">' + d.status + "</span>";
+      return '<div class="doc-row"><span>' + d.name + "</span>" + action + "</div>";
+    }).join("");
+    el("risk-panel").innerHTML =
+      '<div class="row"><div><div class="main">' + F.formatBRL(rs.underReview) + " em análise (" + pct + '% do saldo)</div>' +
+      '<div class="meta">Motivo: ' + rs.reasonCategory + " · disponível agora: " + F.formatBRL(rs.available) +
+      " · liberação parcial protegida: " + rs.partialRelease.join(" e ") + " · " + rs.humanSla + "</div></div>" +
+      '<div class="amount">' + F.formatBRL(rs.available) + " livres</div></div>" +
+      '<div class="risk-bar"><div style="width:' + pct + '%"></div></div>' +
+      '<div class="meta" style="font-size:12px;color:var(--muted)">' + rs.pendingDocuments + " documento(s) faltando para concluir a análise:</div>" + docs;
+    el("risk-panel").querySelectorAll("[data-doc]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var doc = state.riskReview.documents[Number(btn.dataset.doc)];
+        doc.status = "enviado";
+        log("Documento enviado para análise de risco: " + doc.name);
+        render();
+      });
+    });
+  }
+
+  function renderPrescription() {
+    var pf = F.prescriptiveForecast(state, 13, { delayDays: stress ? 15 : 0 });
+    if (pf.gap <= 0) {
+      el("prescription").innerHTML = '<p class="hint">Caixa acima do piso de segurança (' + F.formatBRL(pf.buffer) + ") em todas as 13 semanas. Nenhuma alavanca necessária.</p>";
+      return;
+    }
+    var levers = pf.levers.map(function (l, i) {
+      return '<div class="lever"><div><div class="main"><span class="rank">' + (i + 1) + "</span>" + l.title + "</div>" +
+        '<div class="meta">' + l.detail + "</div></div>" +
+        '<div class="cost"><b>' + (l.cost > 0 ? F.formatBRL(l.cost) : "R$ 0") + "</b>cobre " + F.formatBRL(l.covers) + "</div></div>";
+    }).join("");
+    el("prescription").innerHTML =
+      '<h3 style="margin:16px 0 4px;font-size:14px">Prescrição: fechar o buraco de ' + F.formatBRL(pf.gap) +
+      " da semana " + pf.tightWeek + " (saldo " + F.formatBRL(pf.minBalance) + " vs. piso de " + F.formatBRL(pf.buffer) + ")</h3>" +
+      '<p class="hint">Alavancas ordenadas por custo em reais por real coberto. Cheque especial por último, sempre.</p>' + levers;
   }
 
   function renderPayables() {
@@ -167,15 +213,39 @@
   }
 
   function renderCollection() {
+    var profileLabels = {
+      "preventivo": "preventivo",
+      "esqueceu": "provável esquecimento",
+      "sem-caixa": "provável falta de caixa",
+      "estrutural": "estrutural — precisa de acordo",
+    };
     var open = state.receivables
       .filter(function (r) { return r.status === "open" && r.type !== "cartao"; })
       .sort(function (a, b) { return a.dueInDays - b.dueInDays; });
     el("collection").innerHTML = open.map(function (r) {
+      var plan = F.collectionPlan(r);
       var dueNote = r.dueInDays >= 0 ? "vence em " + r.dueInDays + "d" : "vencido há " + Math.abs(r.dueInDays) + "d";
-      return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
-        '<div class="meta">' + dueNote + " · próxima ação: " + F.collectionAction(r) + "</div></div>" +
+      var steps = plan.steps.map(function (step) {
+        return "<li><b>" + step.when + "</b> · " + step.channel + " — " + step.message + "</li>";
+      }).join("");
+      var sent = r.cadenceSent ? '<span class="tag tier">lembrete enviado e registrado</span>' : "";
+      return '<div class="row"><div><div class="main">' + r.payer + sent + "</div>" +
+        '<div class="meta">' + dueNote + " · perfil: " + profileLabels[plan.profile] +
+        " · próximo passo " + plan.nextStep.when + " (" + plan.nextStep.channel + ")" +
+        " · valor hoje " + F.formatBRL(plan.amountDueToday) + "</div>" +
+        '<details class="plan"><summary>Ver mensagens da régua</summary><ol>' + steps + "</ol></details>" +
+        '<div class="actions"><button class="approve" data-cadence="' + r.id + '">Enviar próximo lembrete</button></div></div>' +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
+    el("collection").querySelectorAll("[data-cadence]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var r = state.receivables.find(function (x) { return x.id === btn.dataset.cadence; });
+        var plan = F.collectionPlan(r);
+        r.cadenceSent = true;
+        log("Régua de cobrança " + plan.nextStep.when + " enviada via " + plan.nextStep.channel + ": " + r.payer + " · " + F.formatBRL(plan.amountDueToday));
+        render();
+      });
+    });
   }
 
   function renderInsights() {
@@ -192,7 +262,9 @@
   function render() {
     el("company-name").textContent = state.company + " · conta PJ, payables e receivables num lugar só";
     renderKpis();
+    renderRisk();
     renderForecast();
+    renderPrescription();
     renderWorkingCapital();
     renderPayables();
     renderReceivables();
@@ -205,6 +277,12 @@
   el("anticipate-toggle").addEventListener("change", function (event) {
     anticipate = event.target.checked;
     log(anticipate ? "Simulação de antecipação ligada" : "Simulação de antecipação desligada");
+    render();
+  });
+
+  el("stress-toggle").addEventListener("change", function (event) {
+    stress = event.target.checked;
+    log(stress ? "Cenário de estresse ligado: clientes atrasam 15 dias" : "Cenário de estresse desligado");
     render();
   });
 

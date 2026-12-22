@@ -141,3 +141,50 @@ test("insights explain themselves with numbers", () => {
   assert.ok(list.some((i) => i.kind === "risk"));
   assert.ok(list.some((i) => i.kind === "receivables"));
 });
+
+test("prescriptive forecast sizes the gap and ranks levers by cost", () => {
+  const pf = F.prescriptiveForecast(state, 13, {});
+  assert.equal(pf.tightWeek, 3);
+  assert.ok(pf.gap > 0, "buffer above the tight-week balance creates a gap");
+  assert.ok(Math.abs(pf.gap - (state.safetyBuffer - pf.minBalance)) < 0.01);
+  const ids = pf.levers.map((l) => l.id);
+  assert.equal(ids[ids.length - 1], "cheque-especial", "overdraft is always the last lever");
+  const costs = pf.levers.map((l) => (l.covers > 0 ? l.cost / l.covers : Infinity));
+  assert.deepEqual(costs, [...costs].sort((a, b) => a - b), "levers sorted by cost per real covered");
+  pf.levers.forEach((l) => assert.ok(l.detail.length > 0 && l.covers > 0));
+});
+
+test("prescriptive forecast stress: clients paying 15 days late widens the gap", () => {
+  const base = F.prescriptiveForecast(state, 13, {});
+  const stressed = F.prescriptiveForecast(state, 13, { delayDays: 15 });
+  assert.ok(stressed.minBalance <= base.minBalance);
+  assert.ok(stressed.gap >= base.gap);
+});
+
+test("anticipating only free UR share is cheaper than overdraft for the gap", () => {
+  const pf = F.prescriptiveForecast(state, 13, {});
+  const ant = pf.levers.find((l) => l.id === "antecipar-ur-livre");
+  const od = pf.levers.find((l) => l.id === "cheque-especial");
+  assert.ok(ant && od && ant.cost < od.cost);
+});
+
+test("WhatsApp collection plan profiles the debtor and writes the messages", () => {
+  const forgot = F.collectionPlan(state.receivables.find((r) => r.id === "r7")); // -9d
+  assert.equal(forgot.profile, "sem-caixa");
+  const structural = F.collectionPlan(state.receivables.find((r) => r.id === "r8")); // -24d
+  assert.equal(structural.profile, "estrutural");
+  assert.equal(structural.nextStep.when, "D+15");
+  const all = forgot.steps.map((s) => s.message).join(" ");
+  assert.ok(all.includes("SAIR"), "opt-out present");
+  assert.ok(all.includes("2ª via"), "reissue path present");
+  assert.ok(forgot.amountDueToday > 38700, "fine and interest included in amount due today");
+});
+
+test("risk status separates available from under-review and counts documents", () => {
+  const rs = F.riskStatus(state);
+  assert.equal(rs.underReview, 120000);
+  assert.equal(rs.available, state.balance - 120000);
+  assert.equal(rs.pendingDocuments, 2);
+  assert.ok(rs.partialRelease.includes("folha de pagamento"));
+  assert.ok(rs.pctUnderReview > 0.2 && rs.pctUnderReview < 0.3);
+});

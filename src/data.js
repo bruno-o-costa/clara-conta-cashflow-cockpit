@@ -19,6 +19,24 @@
     anchorRate: 0.011, // risco sacado priced on Vetor's credit: 1.1% a.m.
     supplierOwnRate: 0.028, // what a small supplier pays discounting alone
     policy: { autoApproveUpTo: 5000, managerUpTo: 50000 },
+    safetyBuffer: 300000, // folha + aluguel + impostos: o piso que o caixa não pode furar
+    workingCapitalRate: 0.021, // capital de giro pré-aprovado: 2,1% a.m.
+
+    // Risk review in progress (PLD/KYC): shown transparently in the UI —
+    // reason category, deadline, missing documents, partial release.
+    riskReview: {
+      status: "em análise",
+      reasonCategory: "origem dos recursos — Pix de valor alto fora do padrão",
+      amountUnderReview: 120000,
+      deadlineHours: 48,
+      humanSla: "analista humano responde em até 4h úteis",
+      partialRelease: ["folha de pagamento", "impostos federais"],
+      documents: [
+        { name: "Contrato com a Rede FarmaVida", status: "enviado" },
+        { name: "NF-e das entregas de dezembro", status: "pendente" },
+        { name: "Comprovante de origem do Pix", status: "pendente" },
+      ],
+    },
 
     // match: three-way match (purchase order × NF-e × goods receipt);
     // dda: boleto found in Débito Direto Autorizado against the CNPJ.

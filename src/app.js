@@ -281,9 +281,9 @@
     var lowest = weeks.reduce(function (m, w) { return w.closingBalance < m.closingBalance ? w : m; }, weeks[0]);
     var dots = points.map(function (p) {
       var isLow = p.w.week === lowest.week;
-      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (isLow ? 6 : 4) + '" fill="' + (isLow ? "#b3261e" : "#0a7c66") + '">' +
+      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (isLow ? 6 : 4) + '" fill="' + (isLow ? "#c2271b" : "#0a63d1") + '">' +
         "<title>Semana " + p.w.week + ": " + F.formatBRL(p.w.closingBalance) + "</title></circle>" +
-        (isLow ? '<text x="' + p.x + '" y="' + (p.y - 12) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#b3261e">' +
+        (isLow ? '<text x="' + p.x + '" y="' + (p.y - 12) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#c2271b">' +
           F.formatBRL(p.w.closingBalance) + " · S" + p.w.week + "</text>" : "") +
         '<text x="' + p.x + '" y="' + (height - 8) + '" text-anchor="middle" font-size="11" fill="#5b6b82">S' + p.w.week + "</text>";
     }).join("");
@@ -291,10 +291,10 @@
     el("forecast-chart").innerHTML =
       '<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" aria-label="Forecast de saldo semanal, pior saldo ' +
       F.formatBRL(lowest.closingBalance) + " na semana " + lowest.week + '">' +
-      '<line x1="' + pad + '" x2="' + (width - pad) + '" y1="' + floorY + '" y2="' + floorY + '" stroke="#b3261e" stroke-dasharray="6 5" stroke-width="1.5"/>' +
-      '<text x="' + (width - pad) + '" y="' + (floorY - 6) + '" text-anchor="end" font-size="12" fill="#b3261e">piso de segurança ' +
+      '<line x1="' + pad + '" x2="' + (width - pad) + '" y1="' + floorY + '" y2="' + floorY + '" stroke="#c2271b" stroke-dasharray="6 5" stroke-width="1.5"/>' +
+      '<text x="' + (width - pad) + '" y="' + (floorY - 6) + '" text-anchor="end" font-size="12" fill="#c2271b">piso de segurança ' +
       F.formatBRL(state.safetyBuffer) + "</text>" +
-      '<path d="' + path + '" fill="none" stroke="#0a7c66" stroke-width="2.5"/>' + dots + "</svg>";
+      '<path d="' + path + '" fill="none" stroke="#0a63d1" stroke-width="2.5"/>' + dots + "</svg>";
     el("scenario-label").textContent = scenarioName() + " — gráfico, indicadores e prescrição usam o mesmo cenário.";
     el("forecast-note").textContent = scenario.anticipate
       ? "Antecipando recebíveis de cartão a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m.: o caixa sobe hoje e o custo aparece no desconto."

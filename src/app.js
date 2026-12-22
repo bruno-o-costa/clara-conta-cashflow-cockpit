@@ -29,9 +29,11 @@
   function sum(items) { return items.reduce(function (s, i) { return s + i.amount; }, 0); }
   function readOnly() { return role === "contador"; }
 
-  // Strong role differentiation: each profile lands on a different
-  // screen, sees different tabs in a different order, different KPIs
-  // and different tasks. Permission alone is not an experience.
+  // Strong role differentiation with a stable frame: everyone lands on
+  // Visão geral (context before operation — the accountant lands on
+  // Auditoria), tab order never changes, and profiles differ by visible
+  // tabs, KPIs, home content and routed tasks. Permission alone is not
+  // an experience; reshuffling navigation is not either.
   var ROLE_CONFIG = {
     cfo: {
       defaultTab: "inicio",
@@ -40,13 +42,13 @@
       homeSubtitle: "O que precisa da sua decisão — o resto a equipe opera.",
     },
     tesouraria: {
-      defaultTab: "caixa",
+      defaultTab: "inicio",
       tabs: ["inicio", "pagar", "receber", "caixa", "auditoria"],
       homeTitle: "Caixa sob controle?",
       homeSubtitle: "Forecast, cenários e alavancas com custo — seu trabalho é o buraco não acontecer.",
     },
     analista: {
-      defaultTab: "pagar",
+      defaultTab: "inicio",
       tabs: ["inicio", "pagar", "receber", "auditoria"],
       homeTitle: "Suas filas de hoje",
       homeSubtitle: "Exceções primeiro: aprovações dentro da alçada, cobrança e documentos pendentes.",

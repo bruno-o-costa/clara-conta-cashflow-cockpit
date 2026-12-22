@@ -140,6 +140,68 @@
     });
   }
 
+
+  // One protagonist per screen, per profile: cash for CFO/treasury,
+  // the queue for the analyst, the audit trail for the accountant.
+  function renderHero() {
+    var rs = F.riskStatus(state);
+    var weeks = forecastWeeks();
+    var lowest = weeks.reduce(function (m, w) { return w.closingBalance < m.closingBalance ? w : m; }, weeks[0]);
+    var pf = F.prescriptiveForecast(state, 13, {});
+    var pending = state.payables.filter(function (x) { return x.status === "pending"; });
+    var overdue = state.receivables.filter(function (r) { return r.status === "open" && r.type !== "cartao" && r.dueInDays < 0; });
+    var max = Math.max.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([state.safetyBuffer]));
+    var min = Math.min.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([0]));
+    var spark = weeks.map(function (w, i) {
+      var x = 8 + i * (284 / 12);
+      var y = 56 - ((w.closingBalance - min) / (max - min || 1)) * 44;
+      return (i === 0 ? "M" : "L") + x.toFixed(1) + "," + y.toFixed(1);
+    }).join(" ");
+    var floorY = 56 - ((state.safetyBuffer - min) / (max - min || 1)) * 44;
+    var sparkSvg = '<svg viewBox="0 0 300 64" class="hero-spark" role="img" aria-label="Mini gráfico do forecast de 13 semanas">' +
+      '<line x1="8" x2="292" y1="' + floorY + '" y2="' + floorY + '" stroke="#ff8a7a" stroke-dasharray="4 4"/>' +
+      '<path d="' + spark + '" fill="none" stroke="#a4eb71" stroke-width="2.5" stroke-linejoin="round"/></svg>';
+
+    var html = "";
+    if (role === "cfo" || role === "tesouraria") {
+      html = '<div class="hero"><div class="hero-main">' +
+        '<div class="hero-label">Saldo livre</div>' +
+        '<div class="hero-value">' + F.formatBRL(rs.available) + "</div>" +
+        '<div class="hero-note">' + (pf.gap > 0
+          ? "Caixa fura o piso de " + F.formatBRL(pf.buffer) + " na semana " + pf.tightWeek + " — buraco de " + F.formatBRL(pf.gap) + ". Pior saldo: " + F.formatBRL(lowest.closingBalance) + "."
+          : "Caixa acima do piso de " + F.formatBRL(pf.buffer) + " nas 13 semanas.") + "</div>" +
+        (pf.gap > 0 ? '<button class="hero-cta" data-hero-goto="caixa" data-hero-anchor="prescription">Resolver agora</button>' : "") +
+        '</div><div class="hero-side">' + sparkSvg +
+        '<div class="hero-note">Forecast 13 semanas · linha tracejada = piso</div></div></div>';
+    } else if (role === "analista") {
+      var mine = pending.filter(function (x) { return F.canApprove(role, x.amount, state.policy).allowed; }).length;
+      html = '<div class="hero"><div class="hero-main">' +
+        '<div class="hero-label">Sua fila de aprovação</div>' +
+        '<div class="hero-value">' + pending.length + " itens</div>" +
+        '<div class="hero-note">' + mine + " dentro da sua alçada · " + overdue.length + " vencidos aguardando régua · " +
+        rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + ".</div>" +
+        '<button class="hero-cta" data-hero-goto="pagar" data-hero-anchor="payables">Abrir minha fila</button>' +
+        '</div><div class="hero-side">' + sparkSvg +
+        '<div class="hero-note">Caixa aperta na semana ' + pf.tightWeek + " — prescrição com a tesouraria</div></div></div>";
+    } else {
+      html = '<div class="hero"><div class="hero-main">' +
+        '<div class="hero-label">Trilha de auditoria</div>' +
+        '<div class="hero-value">' + state.auditLog.length + " ações</div>" +
+        '<div class="hero-note">' + (rs.documents.length - rs.pendingDocuments) + " de " + rs.documents.length +
+        " documentos fiscais completos · somente leitura.</div>" +
+        '<button class="hero-cta" data-hero-goto="auditoria" data-hero-anchor="audit">Abrir auditoria</button>' +
+        "</div></div>";
+    }
+    el("hero").innerHTML = html;
+    el("hero").querySelectorAll("[data-hero-goto]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        switchTab(btn.dataset.heroGoto);
+        var t = el(btn.dataset.heroAnchor);
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
   function renderKpis() {
     var open = state.receivables.filter(function (r) { return r.status === "open"; });
     var pending = state.payables.filter(function (p) { return p.status === "pending"; });
@@ -295,7 +357,7 @@
         heading = '<h3 class="queue-group">' + i.group + " (" + count + ")</h3>";
       }
       var ctaHtml = i.cta
-        ? '<button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
+        ? '<button class="ghost" data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
           (i.highlight ? ' data-highlight="' + i.highlight + '"' : "") + ">" + i.cta + "</button>"
         : '<span class="tag status">com outra área</span>';
       return heading + '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
@@ -704,6 +766,7 @@
   function render() {
     applyRoleLayout();
     el("company-name").textContent = state.company + " · " + roleLabels[role];
+    renderHero();
     renderKpis();
     renderRisk();
     renderQueue();

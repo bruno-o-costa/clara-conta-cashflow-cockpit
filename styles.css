@@ -262,3 +262,26 @@ svg { max-width: 100%; height: auto; }
 .buffer-control input:focus { border-color: var(--primary); outline: none; background: #fff; }
 .queue-group { margin: 18px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
 .queue-group:first-child { margin-top: 4px; }
+
+/* Block 1: hierarchy, fixed color meaning, three button levels */
+.hero {
+  display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap;
+  background: var(--ink); color: #fff; border-radius: 20px;
+  padding: 28px 32px; margin-bottom: 16px; box-shadow: var(--shadow);
+}
+.hero-label { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #b8c2c9; font-weight: 600; }
+.hero-value { font-size: 42px; font-weight: 800; letter-spacing: -.03em; margin: 8px 0; }
+.hero-note { font-size: 14px; color: #cfd8dc; line-height: 1.55; max-width: 520px; }
+.hero-cta {
+  margin-top: 18px; background: var(--lime); color: #1c2b10; border: none;
+  padding: 12px 24px; font-size: 15px; font-weight: 700;
+}
+.hero-side { align-self: center; }
+.hero-spark { width: 300px; max-width: 100%; display: block; }
+.kpis .kpi .value { font-size: 21px; }
+/* blue = action only; neutral tags/ranks */
+.tag.tier { background: #eceff1; color: #455a64; }
+.lever .rank { background: #eceff1; color: #455a64; }
+/* discreet button level */
+button.ghost { border-color: transparent; color: var(--primary); background: transparent; }
+button.ghost:hover { background: var(--primary-soft); filter: none; }

@@ -736,7 +736,7 @@
         ? '<span class="overdue">vencido há ' + Math.abs(r.dueInDays) + " dias</span>"
         : "vence em " + r.dueInDays + " dias";
       var pixBtn = (!readOnly() && r.type === "pix-cobranca")
-        ? '<div class="actions" style="margin-top:8px"><button class="ghost" data-simulate-pix="' + r.id + '">Simular Pix recebido</button></div>' : "";
+        ? '<div class="actions" style="margin-top:8px"><button class="ghost" data-simulate-pix="' + r.id + '">Simular chegada do Pix (baixa automática)</button></div>' : "";
       return '<div class="row table-row recv-row"><div class="cell-main"><div class="main"><button class="detail-link" data-detail-receivable="' + r.id + '">' + r.payer + "</button></div>" +
         '<div class="chips">' + chips + "</div>" + pixBtn + '</div><div class="cell">' + dueNote + "</div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";

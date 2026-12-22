@@ -260,3 +260,5 @@ svg { max-width: 100%; height: auto; }
   font-size: 14px; font-family: inherit; width: 150px; background: #fbfcfd;
 }
 .buffer-control input:focus { border-color: var(--primary); outline: none; background: #fff; }
+.queue-group { margin: 18px 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .07em; color: var(--muted); }
+.queue-group:first-child { margin-top: 4px; }

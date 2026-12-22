@@ -153,7 +153,7 @@
       cfo: [
         ["Saldo livre", F.formatBRL(rs.available), F.formatBRL(rs.underReview) + " em análise de segurança"],
         ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + " · " + scenarioName().toLowerCase()],
-        ["Aprovações esperando você", String(pending.filter(function (x) { return x.amount > state.policy.managerUpTo; }).length), "acima da alçada da tesouraria"],
+        ["Só você pode aprovar", String(pending.filter(function (x) { return x.amount > state.policy.managerUpTo; }).length), "acima da alçada da tesouraria"],
         ["Vencidos a cobrar", F.formatBRL(sum(overdue)), overdue.length + " título(s) em régua"],
       ],
       tesouraria: [
@@ -231,7 +231,12 @@
       var risks = F.payableRisks(p, state.payables);
       var auth = F.canApprove(role, p.amount, state.policy);
       if ((risks.length || auth.allowed) && !(p.forwarded && !auth.allowed)) {
+        var group = !auth.allowed ? "Acima da sua alçada — encaminhar ou rejeitar"
+          : role === "cfo" && p.amount > state.policy.managerUpTo ? "Só você pode aprovar"
+          : role === "cfo" ? "A equipe também pode aprovar"
+          : "Dentro da sua alçada";
         items.push({
+          group: group,
           title: (risks.length ? "⚠ " : "") + "Aprovar " + p.supplier + " · " + F.formatBRL(p.amount),
           meta: p.invoice + " · vence em " + p.dueInDays + " dias" +
             (risks.length ? " · " + risks.map(function (r) { return riskLabels[r]; }).join(", ") : "") +
@@ -274,8 +279,19 @@
         tab: "auditoria", anchor: "audit", cta: "Abrir auditoria",
       });
     }
+    var groupOrder = ["Só você pode aprovar", "Dentro da sua alçada", "A equipe também pode aprovar", "Acima da sua alçada — encaminhar ou rejeitar"];
+    items.sort(function (a, b) {
+      return (a.group ? groupOrder.indexOf(a.group) + 1 : 0) - (b.group ? groupOrder.indexOf(b.group) + 1 : 0);
+    });
+    var lastGroup = null;
     el("decision-queue").innerHTML = items.length ? items.map(function (i) {
-      return '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
+      var heading = "";
+      if (i.group && i.group !== lastGroup) {
+        lastGroup = i.group;
+        var count = items.filter(function (x) { return x.group === i.group; }).length;
+        heading = '<h3 class="queue-group">' + i.group + " (" + count + ")</h3>";
+      }
+      return heading + '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
         '</div></div><button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
         (i.highlight ? ' data-highlight="' + i.highlight + '"' : "") + ">" + i.cta + "</button></div>";
     }).join("") : '<p class="hint">Nada esperando você agora.</p>';

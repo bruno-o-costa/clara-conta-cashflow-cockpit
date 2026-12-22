@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conta PJ — Cashflow Cockpit (protótipo)</title>
-  <link rel="stylesheet" href="styles.css?v=22" />
+  <link rel="stylesheet" href="styles.css?v=23" />
 </head>
 <body>
   <header class="topbar">
@@ -135,12 +135,17 @@
     </div>
   </main>
 
+  <div id="drawer-overlay" class="drawer-overlay" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-label="Detalhe do item" hidden>
+    <button id="drawer-close" class="ghost" aria-label="Fechar detalhe">✕ Fechar</button>
+    <div id="drawer-body"></div>
+  </aside>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
   <footer>Protótipo independente, dados fictícios, sem afiliação com a Clara.</footer>
 
-  <script src="src/finance.js?v=22"></script>
-  <script src="src/data.js?v=22"></script>
-  <script src="src/app.js?v=22"></script>
+  <script src="src/finance.js?v=23"></script>
+  <script src="src/data.js?v=23"></script>
+  <script src="src/app.js?v=23"></script>
 </body>
 </html>

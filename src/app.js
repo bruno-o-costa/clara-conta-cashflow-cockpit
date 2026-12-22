@@ -94,6 +94,70 @@
     if (infoPop && !(e.target.closest && e.target.closest(".info-pop"))) closeInfo();
   });
 
+
+  // Side panel: full detail on demand, list stays clean.
+  function openDrawer(html) {
+    el("drawer-body").innerHTML = html;
+    el("drawer").hidden = false;
+    el("drawer-overlay").hidden = false;
+  }
+  function closeDrawer() {
+    el("drawer").hidden = true;
+    el("drawer-overlay").hidden = true;
+  }
+  function detailRow(label, value) {
+    return '<div class="detail-row"><span>' + label + "</span><b>" + value + "</b></div>";
+  }
+  function payableDetail(p) {
+    var risks = F.payableRisks(p, state.payables);
+    var tier = F.approvalTier(p.amount, state.policy);
+    var riskText = risks.length
+      ? risks.map(function (r) { return "⚠ " + riskLabels[r]; }).join("<br>")
+      : "✓ Sem alerta de risco";
+    return "<h3>" + p.supplier + "</h3>" +
+      '<div class="hero-value" style="color:var(--ink);font-size:32px">' + F.formatBRL(p.amount) + "</div>" +
+      detailRow("Documento", p.invoice) +
+      detailRow("Método", p.method) +
+      detailRow("Vencimento", "em " + p.dueInDays + " dias") +
+      detailRow("Status", p.status === "approved" ? "Aprovado" : p.forwarded ? "Encaminhado para aprovação" : "Aguardando aprovação") +
+      detailRow("Alçada", tierLabels[tier]) +
+      (p.match ? detailRow("Conferência pedido×nota×recebimento", p.match) : "") +
+      (p.dda ? detailRow("Origem", "Boleto no DDA (débito direto autorizado)") : "") +
+      (p.riscoSacado ? detailRow("Risco sacado", "Disponível ao fornecedor") : "") +
+      (p.earlyDiscountPct ? detailRow("Desconto por antecipação", (p.earlyDiscountPct * 100).toFixed(1).replace(".", ",") + "%") : "") +
+      '<div class="detail-risk">' + riskText + "</div>" +
+      '<p class="hint">Ações de aprovar, encaminhar e rejeitar ficam na fila, com a alçada do seu perfil.</p>';
+  }
+  function receivableDetail(r) {
+    var html = "<h3>" + r.payer + "</h3>" +
+      '<div class="hero-value" style="color:var(--ink);font-size:32px">' + F.formatBRL(r.amount) + "</div>" +
+      detailRow("Tipo", typeLabels[r.type]) +
+      detailRow("Vencimento", r.dueInDays < 0 ? "vencido há " + Math.abs(r.dueInDays) + " dias" : "em " + r.dueInDays + " dias");
+    if (r.finePct) {
+      var today = F.cobvAmount(r, 0);
+      html += detailRow("COBV — pagando hoje", F.formatBRL(today.total)) +
+        (today.daysLate ? detailRow("Multa + juros", F.formatBRL(today.fine + today.interest)) : "") +
+        detailRow("Desconto por antecipação", r.discountPct ? (r.discountPct * 100).toFixed(1).replace(".", ",") + "%" : "—");
+    }
+    if (r.type === "cartao") {
+      var ant = F.anticipation(r.amount, state.anticipationRate, r.dueInDays);
+      html += detailRow("Credenciadora · bandeira", (r.acquirer || "—") + " · " + (r.brand || "—")) +
+        detailRow("Com gravame", F.formatBRL(r.amount * (r.encumberedPct || 0))) +
+        detailRow("Livre para antecipar", F.formatBRL(r.amount * (1 - (r.encumberedPct || 0)))) +
+        detailRow("Antecipar hoje libera", F.formatBRL(ant.net) + " (custo " + F.formatBRL(ant.discount) + ")");
+    }
+    return html;
+  }
+  document.addEventListener("click", function (e) {
+    var pay = e.target.closest ? e.target.closest("[data-detail-payable]") : null;
+    var rec = e.target.closest ? e.target.closest("[data-detail-receivable]") : null;
+    if (pay) openDrawer(payableDetail(state.payables.find(function (x) { return x.id === pay.dataset.detailPayable; })));
+    if (rec) openDrawer(receivableDetail(state.receivables.find(function (x) { return x.id === rec.dataset.detailReceivable; })));
+  });
+  el("drawer-close").addEventListener("click", closeDrawer);
+  el("drawer-overlay").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+
   document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
       btn.style.display = cfg.tabs.indexOf(btn.dataset.tab) >= 0 ? "" : "none";
       btn.style.order = "";
@@ -583,7 +647,7 @@
         (p.dda ? '<span class="chip">DDA</span>' : "") +
         (p.riscoSacado ? '<span class="chip">risco sacado</span>' : "");
       return '<div class="row table-row" data-row="' + p.id + '">' +
-        '<div class="cell-main"><div class="main">' + p.supplier + "</div>" +
+        '<div class="cell-main"><div class="main"><button class="detail-link" data-detail-payable="' + p.id + '">' + p.supplier + "</button></div>" +
         '<div class="chips">' + chips + "</div></div>" +
         '<div class="cell">vence em ' + p.dueInDays + " dias</div>" +
         '<div class="cell">' + (tags || '<span class="chip ok">sem alerta</span>') +
@@ -671,7 +735,7 @@
       var dueNote = overdue
         ? '<span class="overdue">vencido há ' + Math.abs(r.dueInDays) + " dias</span>"
         : "vence em " + r.dueInDays + " dias";
-      return '<div class="row table-row recv-row"><div class="cell-main"><div class="main">' + r.payer + "</div>" +
+      return '<div class="row table-row recv-row"><div class="cell-main"><div class="main"><button class="detail-link" data-detail-receivable="' + r.id + '">' + r.payer + "</button></div>" +
         '<div class="chips">' + chips + '</div></div><div class="cell">' + dueNote + "</div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
@@ -792,6 +856,70 @@
     if (infoPop && !(e.target.closest && e.target.closest(".info-pop"))) closeInfo();
   });
 
+
+  // Side panel: full detail on demand, list stays clean.
+  function openDrawer(html) {
+    el("drawer-body").innerHTML = html;
+    el("drawer").hidden = false;
+    el("drawer-overlay").hidden = false;
+  }
+  function closeDrawer() {
+    el("drawer").hidden = true;
+    el("drawer-overlay").hidden = true;
+  }
+  function detailRow(label, value) {
+    return '<div class="detail-row"><span>' + label + "</span><b>" + value + "</b></div>";
+  }
+  function payableDetail(p) {
+    var risks = F.payableRisks(p, state.payables);
+    var tier = F.approvalTier(p.amount, state.policy);
+    var riskText = risks.length
+      ? risks.map(function (r) { return "⚠ " + riskLabels[r]; }).join("<br>")
+      : "✓ Sem alerta de risco";
+    return "<h3>" + p.supplier + "</h3>" +
+      '<div class="hero-value" style="color:var(--ink);font-size:32px">' + F.formatBRL(p.amount) + "</div>" +
+      detailRow("Documento", p.invoice) +
+      detailRow("Método", p.method) +
+      detailRow("Vencimento", "em " + p.dueInDays + " dias") +
+      detailRow("Status", p.status === "approved" ? "Aprovado" : p.forwarded ? "Encaminhado para aprovação" : "Aguardando aprovação") +
+      detailRow("Alçada", tierLabels[tier]) +
+      (p.match ? detailRow("Conferência pedido×nota×recebimento", p.match) : "") +
+      (p.dda ? detailRow("Origem", "Boleto no DDA (débito direto autorizado)") : "") +
+      (p.riscoSacado ? detailRow("Risco sacado", "Disponível ao fornecedor") : "") +
+      (p.earlyDiscountPct ? detailRow("Desconto por antecipação", (p.earlyDiscountPct * 100).toFixed(1).replace(".", ",") + "%") : "") +
+      '<div class="detail-risk">' + riskText + "</div>" +
+      '<p class="hint">Ações de aprovar, encaminhar e rejeitar ficam na fila, com a alçada do seu perfil.</p>';
+  }
+  function receivableDetail(r) {
+    var html = "<h3>" + r.payer + "</h3>" +
+      '<div class="hero-value" style="color:var(--ink);font-size:32px">' + F.formatBRL(r.amount) + "</div>" +
+      detailRow("Tipo", typeLabels[r.type]) +
+      detailRow("Vencimento", r.dueInDays < 0 ? "vencido há " + Math.abs(r.dueInDays) + " dias" : "em " + r.dueInDays + " dias");
+    if (r.finePct) {
+      var today = F.cobvAmount(r, 0);
+      html += detailRow("COBV — pagando hoje", F.formatBRL(today.total)) +
+        (today.daysLate ? detailRow("Multa + juros", F.formatBRL(today.fine + today.interest)) : "") +
+        detailRow("Desconto por antecipação", r.discountPct ? (r.discountPct * 100).toFixed(1).replace(".", ",") + "%" : "—");
+    }
+    if (r.type === "cartao") {
+      var ant = F.anticipation(r.amount, state.anticipationRate, r.dueInDays);
+      html += detailRow("Credenciadora · bandeira", (r.acquirer || "—") + " · " + (r.brand || "—")) +
+        detailRow("Com gravame", F.formatBRL(r.amount * (r.encumberedPct || 0))) +
+        detailRow("Livre para antecipar", F.formatBRL(r.amount * (1 - (r.encumberedPct || 0)))) +
+        detailRow("Antecipar hoje libera", F.formatBRL(ant.net) + " (custo " + F.formatBRL(ant.discount) + ")");
+    }
+    return html;
+  }
+  document.addEventListener("click", function (e) {
+    var pay = e.target.closest ? e.target.closest("[data-detail-payable]") : null;
+    var rec = e.target.closest ? e.target.closest("[data-detail-receivable]") : null;
+    if (pay) openDrawer(payableDetail(state.payables.find(function (x) { return x.id === pay.dataset.detailPayable; })));
+    if (rec) openDrawer(receivableDetail(state.receivables.find(function (x) { return x.id === rec.dataset.detailReceivable; })));
+  });
+  el("drawer-close").addEventListener("click", closeDrawer);
+  el("drawer-overlay").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
+
   document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.tab === name);
       btn.setAttribute("aria-selected", btn.dataset.tab === name ? "true" : "false");
@@ -844,6 +972,70 @@
     }
     if (infoPop && !(e.target.closest && e.target.closest(".info-pop"))) closeInfo();
   });
+
+
+  // Side panel: full detail on demand, list stays clean.
+  function openDrawer(html) {
+    el("drawer-body").innerHTML = html;
+    el("drawer").hidden = false;
+    el("drawer-overlay").hidden = false;
+  }
+  function closeDrawer() {
+    el("drawer").hidden = true;
+    el("drawer-overlay").hidden = true;
+  }
+  function detailRow(label, value) {
+    return '<div class="detail-row"><span>' + label + "</span><b>" + value + "</b></div>";
+  }
+  function payableDetail(p) {
+    var risks = F.payableRisks(p, state.payables);
+    var tier = F.approvalTier(p.amount, state.policy);
+    var riskText = risks.length
+      ? risks.map(function (r) { return "⚠ " + riskLabels[r]; }).join("<br>")
+      : "✓ Sem alerta de risco";
+    return "<h3>" + p.supplier + "</h3>" +
+      '<div class="hero-value" style="color:var(--ink);font-size:32px">' + F.formatBRL(p.amount) + "</div>" +
+      detailRow("Documento", p.invoice) +
+      detailRow("Método", p.method) +
+      detailRow("Vencimento", "em " + p.dueInDays + " dias") +
+      detailRow("Status", p.status === "approved" ? "Aprovado" : p.forwarded ? "Encaminhado para aprovação" : "Aguardando aprovação") +
+      detailRow("Alçada", tierLabels[tier]) +
+      (p.match ? detailRow("Conferência pedido×nota×recebimento", p.match) : "") +
+      (p.dda ? detailRow("Origem", "Boleto no DDA (débito direto autorizado)") : "") +
+      (p.riscoSacado ? detailRow("Risco sacado", "Disponível ao fornecedor") : "") +
+      (p.earlyDiscountPct ? detailRow("Desconto por antecipação", (p.earlyDiscountPct * 100).toFixed(1).replace(".", ",") + "%") : "") +
+      '<div class="detail-risk">' + riskText + "</div>" +
+      '<p class="hint">Ações de aprovar, encaminhar e rejeitar ficam na fila, com a alçada do seu perfil.</p>';
+  }
+  function receivableDetail(r) {
+    var html = "<h3>" + r.payer + "</h3>" +
+      '<div class="hero-value" style="color:var(--ink);font-size:32px">' + F.formatBRL(r.amount) + "</div>" +
+      detailRow("Tipo", typeLabels[r.type]) +
+      detailRow("Vencimento", r.dueInDays < 0 ? "vencido há " + Math.abs(r.dueInDays) + " dias" : "em " + r.dueInDays + " dias");
+    if (r.finePct) {
+      var today = F.cobvAmount(r, 0);
+      html += detailRow("COBV — pagando hoje", F.formatBRL(today.total)) +
+        (today.daysLate ? detailRow("Multa + juros", F.formatBRL(today.fine + today.interest)) : "") +
+        detailRow("Desconto por antecipação", r.discountPct ? (r.discountPct * 100).toFixed(1).replace(".", ",") + "%" : "—");
+    }
+    if (r.type === "cartao") {
+      var ant = F.anticipation(r.amount, state.anticipationRate, r.dueInDays);
+      html += detailRow("Credenciadora · bandeira", (r.acquirer || "—") + " · " + (r.brand || "—")) +
+        detailRow("Com gravame", F.formatBRL(r.amount * (r.encumberedPct || 0))) +
+        detailRow("Livre para antecipar", F.formatBRL(r.amount * (1 - (r.encumberedPct || 0)))) +
+        detailRow("Antecipar hoje libera", F.formatBRL(ant.net) + " (custo " + F.formatBRL(ant.discount) + ")");
+    }
+    return html;
+  }
+  document.addEventListener("click", function (e) {
+    var pay = e.target.closest ? e.target.closest("[data-detail-payable]") : null;
+    var rec = e.target.closest ? e.target.closest("[data-detail-receivable]") : null;
+    if (pay) openDrawer(payableDetail(state.payables.find(function (x) { return x.id === pay.dataset.detailPayable; })));
+    if (rec) openDrawer(receivableDetail(state.receivables.find(function (x) { return x.id === rec.dataset.detailReceivable; })));
+  });
+  el("drawer-close").addEventListener("click", closeDrawer);
+  el("drawer-overlay").addEventListener("click", closeDrawer);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeDrawer(); });
 
   document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
     btn.addEventListener("click", function () { switchTab(btn.dataset.tab); });

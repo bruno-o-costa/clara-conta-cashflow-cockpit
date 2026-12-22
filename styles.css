@@ -338,3 +338,28 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   .topbar { padding: 16px 18px; }
   .topbar h1 { font-size: 18px; }
 }
+
+/* Block 5: side detail panel */
+.detail-link {
+  border: none; background: transparent; padding: 0; font: inherit;
+  font-weight: 600; color: var(--ink); text-align: left; cursor: pointer;
+}
+.detail-link:hover { color: var(--primary); text-decoration: underline; filter: none; }
+.drawer-overlay {
+  position: fixed; inset: 0; background: rgba(31,34,35,.45); z-index: 70;
+}
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 71;
+  width: min(420px, 92vw); background: #fff; padding: 24px;
+  box-shadow: -16px 0 40px rgba(31,34,35,.25); overflow-y: auto;
+  animation: drawer-in .22s ease;
+}
+@keyframes drawer-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+.drawer h3 { margin: 14px 0 4px; font-size: 20px; letter-spacing: -.02em; }
+.detail-row {
+  display: flex; justify-content: space-between; gap: 16px;
+  padding: 11px 0; border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.detail-row span { color: var(--muted); }
+.detail-row b { text-align: right; }
+.detail-risk { margin: 16px 0; font-size: 14px; line-height: 1.6; }

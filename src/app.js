@@ -657,9 +657,11 @@
           '<button data-reject="' + p.id + '">Rejeitar</button></div>';
       }
       var agent = F.policyAgent(p, state.payables);
-      var agentLabels = { approve: "agente: aprovar", review: "agente: revisar", reject: "agente: rejeitar" };
+      var agentLabels = { approve: "Aprovar", review: "Revisar", reject: "Rejeitar" };
+      var agentTag = '<div class="agent-rec"><span class="agent-rec-label">Recomendação do agente</span>' +
+        '<span class="chip agent-' + agent.recommendation + '">' + agentLabels[agent.recommendation] + "</span></div>" +
+        '<div class="meta agent-reason">' + agent.reason + "</div>";
       var chips = '<span class="chip">' + p.invoice + '</span><span class="chip">' + p.method + "</span>" +
-        '<span class="chip agent-' + agent.recommendation + '" title="' + agent.reason + '">' + agentLabels[agent.recommendation] + "</span>" +
         (p.match ? '<span class="chip">conferência: ' + p.match + "</span>" : "") +
         (p.dda ? '<span class="chip">DDA</span>' : "") +
         (p.riscoSacado ? '<span class="chip">risco sacado</span>' : "");
@@ -670,7 +672,7 @@
         '<div class="cell">' + (tags || '<span class="chip ok">sem alerta</span>') +
         '<div class="chips"><span class="chip">' + tierLabels[tier] + "</span></div></div>" +
         '<div class="amount">' + F.formatBRL(p.amount) + "</div>" +
-        '<div class="cell-actions">' + actions + "</div></div>";
+        '<div class="cell-actions">' + agentTag + actions + "</div></div>";
     }).join("");
     el("payables").innerHTML = visible.length
       ? '<div class="table-head"><span>Fornecedor</span><span>Vencimento</span><span>Risco · alçada</span><span class="num">Valor</span><span>Ação</span></div>' +

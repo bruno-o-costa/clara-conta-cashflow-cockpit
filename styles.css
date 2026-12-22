@@ -377,3 +377,6 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .analyst-questions button { background: #fff; border: 1px solid #cfd8de; color: #0a63d1; border-radius: 999px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
 .analyst-form { display: flex; gap: 8px; }
 .analyst-form input { flex: 1; padding: 10px 12px; border: 1px solid #cfd8de; border-radius: 10px; font-size: 14px; }
+.agent-rec { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+.agent-rec-label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #5b6b73; }
+.agent-reason { margin-bottom: 8px; max-width: 300px; }

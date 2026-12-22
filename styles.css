@@ -315,3 +315,26 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 @media (min-width: 861px) {
   .table-row .cell-actions:has(.confirm-box) { grid-column: 1 / -1; }
 }
+
+/* Block 4: mobile as its own experience */
+@media (max-width: 720px) {
+  .tabs {
+    position: sticky; top: 0; z-index: 40;
+    background: var(--bg); padding: 12px 14px 10px;
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    border-bottom: 1px solid var(--line);
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; padding: 8px 14px; font-size: 13.5px; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .kpi { padding: 14px 16px; }
+  .kpis .kpi .value { font-size: 18px; }
+  .kpi .note { font-size: 12px; }
+  .hero { padding: 22px 20px; border-radius: 16px; }
+  .hero-value { font-size: 32px; }
+  .hero-cta { width: 100%; }
+  .hero-side { width: 100%; }
+  .hero-spark { width: 100%; }
+  .topbar { padding: 16px 18px; }
+  .topbar h1 { font-size: 18px; }
+}

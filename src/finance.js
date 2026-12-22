@@ -278,6 +278,21 @@
     return buckets;
   }
 
+  // Client concentration: who holds the receivables risk.
+  function concentration(receivables) {
+    var byPayer = {};
+    var total = 0;
+    receivables.forEach(function (r) {
+      if (r.status !== "open" || r.type === "cartao") return;
+      byPayer[r.payer] = (byPayer[r.payer] || 0) + r.amount;
+      total += r.amount;
+    });
+    var ranked = Object.keys(byPayer).map(function (payer) {
+      return { payer: payer, amount: byPayer[payer], share: total ? byPayer[payer] / total : 0 };
+    }).sort(function (a, b) { return b.amount - a.amount; });
+    return { total: total, ranked: ranked, top: ranked[0] || null };
+  }
+
   // Card receivables agenda (agenda de recebíveis): settlement units (URs)
   // grouped by acquirer, brand and settlement date, registered with a BCB
   // registrar (Núclea/CIP, CERC, TAG, B3). Only the unencumbered share
@@ -492,6 +507,7 @@
     cobvAmount: cobvAmount,
     collectionAction: collectionAction,
     aging: aging,
+    concentration: concentration,
     agendaSummary: agendaSummary,
     riscoSacado: riscoSacado,
     workingCapital: workingCapital,

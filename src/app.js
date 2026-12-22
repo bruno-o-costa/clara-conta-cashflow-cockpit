@@ -735,15 +735,48 @@
       var dueNote = overdue
         ? '<span class="overdue">vencido há ' + Math.abs(r.dueInDays) + " dias</span>"
         : "vence em " + r.dueInDays + " dias";
+      var pixBtn = (!readOnly() && r.type === "pix-cobranca")
+        ? '<div class="actions" style="margin-top:8px"><button class="ghost" data-simulate-pix="' + r.id + '">Simular Pix recebido</button></div>' : "";
       return '<div class="row table-row recv-row"><div class="cell-main"><div class="main"><button class="detail-link" data-detail-receivable="' + r.id + '">' + r.payer + "</button></div>" +
-        '<div class="chips">' + chips + '</div></div><div class="cell">' + dueNote + "</div>" +
+        '<div class="chips">' + chips + "</div>" + pixBtn + '</div><div class="cell">' + dueNote + "</div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
     if (open.length) {
-      el("receivables").innerHTML =
+      var ag = F.aging(state.receivables);
+      var agTotal = ag.current + ag.late1to15 + ag.late16to30 + ag.lateOver30;
+      var conc = F.concentration(state.receivables);
+      function seg(value, color, label) {
+        if (!value) return "";
+        var pct = Math.max(4, Math.round(value / agTotal * 100));
+        return '<div class="aging-seg" style="width:' + pct + "%;background:" + color + '" title="' + label + ": " + F.formatBRL(value) + '"></div>';
+      }
+      var agingHtml = '<div class="aging"><div class="aging-bar">' +
+        seg(ag.current, "#a4eb71", "A vencer") + seg(ag.late1to15, "#f0b429", "Vencido 1–15d") +
+        seg(ag.late16to30, "#e07b39", "Vencido 16–30d") + seg(ag.lateOver30, "#c2271b", "Vencido +30d") + "</div>" +
+        '<div class="chips">' +
+        '<span class="chip">a vencer ' + F.formatBRL(ag.current) + "</span>" +
+        (ag.late1to15 ? '<span class="chip">1–15d ' + F.formatBRL(ag.late1to15) + "</span>" : "") +
+        (ag.late16to30 ? '<span class="chip">16–30d ' + F.formatBRL(ag.late16to30) + "</span>" : "") +
+        (ag.lateOver30 ? '<span class="chip">+30d ' + F.formatBRL(ag.lateOver30) + "</span>" : "") +
+        (conc.top ? '<span class="chip">maior cliente: ' + conc.top.payer + " · " + Math.round(conc.top.share * 100) + "% do a receber</span>" : "") +
+        "</div></div>";
+      el("receivables").innerHTML = agingHtml +
         '<div class="table-head recv-head"><span>Cliente</span><span>Vencimento</span><span class="num">Valor</span></div>' +
         el("receivables").innerHTML;
     }
+    el("receivables").querySelectorAll("[data-simulate-pix]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var r = state.receivables.find(function (x) { return x.id === btn.dataset.simulatePix; });
+        r.status = "paid";
+        state.balance += r.amount;
+        log("Baixa automática: Pix recebido e conciliado pelo txid " + (r.txid || "—") + " · " + r.payer + " · " + F.formatBRL(r.amount));
+        toast("Pix conciliado e baixado: " + r.payer + " · " + F.formatBRL(r.amount), function () {
+          r.status = "open"; state.balance -= r.amount;
+          log("Baixa desfeita: " + r.payer);
+        });
+        render();
+      });
+    });
   }
 
   function renderWorkingCapital() {
@@ -764,12 +797,26 @@
   }
 
   function renderAgenda() {
-    el("agenda").innerHTML = F.agendaSummary(state.receivables).map(function (u) {
+    var freeTotal = F.agendaSummary(state.receivables).reduce(function (sum, u) { return sum + u.free; }, 0);
+    var agendaAction = readOnly() || !freeTotal ? ""
+      : state.anticipationExecuted
+        ? '<p><span class="tag tier">antecipação executada: ' + F.formatBRL(state.anticipationExecuted.net) + " creditados</span></p>"
+        : '<p><button class="approve" data-agenda-anticipate="1">Antecipar parcela livre (' + F.formatBRL(freeTotal) + ")</button></p>";
+    el("agenda").innerHTML = agendaAction + F.agendaSummary(state.receivables).map(function (u) {
       return '<div class="row"><div><div class="main">' + u.unit + "</div>" +
         '<div class="meta">bruto ' + F.formatBRL(u.gross) + " · com gravame " + F.formatBRL(u.encumbered) +
         " · livre " + F.formatBRL(u.free) + "</div></div>" +
         '<div class="amount">' + F.formatBRL(u.free) + " livres</div></div>";
     }).join("");
+    el("agenda").querySelectorAll("[data-agenda-anticipate]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        switchTab("caixa");
+        confirmAnticipation = true;
+        render();
+        var t = el("prescription");
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
   }
 
   function renderCollection() {
@@ -789,12 +836,19 @@
         return "<li><b>" + step.when + "</b> · " + step.channel + " — " + step.message + "</li>";
       }).join("");
       var tooEarly = r.dueInDays > 3;
+      var overdueActions = r.dueInDays < 0 && !readOnly()
+        ? '<div class="actions" style="margin-top:8px">' +
+          (r.promise
+            ? '<span class="tag tier">promessa registrada: paga em ' + r.promise + " dias</span>"
+            : '<button data-promise="' + r.id + '">Registrar promessa (+3 dias)</button>') +
+          '<button data-agreement="' + r.id + '">Propor acordo 3x</button></div>'
+        : "";
       var action = readOnly() ? "" : r.cadenceSent
-        ? '<span class="tag tier">enviado e registrado</span>'
+        ? '<span class="tag tier">enviado e registrado</span>' + overdueActions
         : tooEarly
           ? '<span class="tag status">régua começa 3 dias antes do vencimento</span>'
           : '<div class="actions"><button class="approve" data-cadence="' + r.id + '" aria-label="Enviar próximo passo da régua para ' +
-            r.payer + '">Enviar próximo passo (' + plan.nextStep.when + ")</button></div>";
+            r.payer + '">Enviar próximo passo (' + plan.nextStep.when + ")</button></div>" + overdueActions;
       return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
         '<div class="meta">' + dueNote + " · perfil: " + profileLabels[plan.profile] +
         " · próximo passo " + plan.nextStep.when + " (" + plan.nextStep.channel + ")" +
@@ -803,6 +857,33 @@
         action + "</div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
+    el("collection").querySelectorAll("[data-promise]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var r = state.receivables.find(function (x) { return x.id === btn.dataset.promise; });
+        r.promise = 3;
+        log("Promessa de pagamento registrada: " + r.payer + " · " + F.formatBRL(r.amount) + " · paga em 3 dias; se quebrar, régua escala");
+        toast("Promessa registrada: " + r.payer + " paga em 3 dias.");
+        render();
+      });
+    });
+    el("collection").querySelectorAll("[data-agreement]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var r = state.receivables.find(function (x) { return x.id === btn.dataset.agreement; });
+        var total = F.cobvAmount(r, 0).total;
+        var installment = Math.round(total / 3);
+        r.status = "agreement";
+        for (var i = 1; i <= 3; i++) {
+          state.receivables.push({
+            id: r.id + "-acordo-" + i, payer: r.payer + " (acordo " + i + "/3)",
+            type: "pix-cobranca", amount: i === 3 ? total - installment * 2 : installment,
+            dueInDays: i * 30, status: "open", finePct: 0.02, lateInterestMonthly: 0.01,
+          });
+        }
+        log("Acordo fechado: " + r.payer + " · " + F.formatBRL(total) + " em 3x de " + F.formatBRL(installment) + " · novas cobranças emitidas");
+        toast("Acordo fechado: " + r.payer + " em 3x de " + F.formatBRL(installment) + ".");
+        render();
+      });
+    });
     el("collection").querySelectorAll("[data-cadence]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var r = state.receivables.find(function (x) { return x.id === btn.dataset.cadence; });

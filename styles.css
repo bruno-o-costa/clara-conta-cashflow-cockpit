@@ -363,3 +363,6 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .detail-row span { color: var(--muted); }
 .detail-row b { text-align: right; }
 .detail-risk { margin: 16px 0; font-size: 14px; line-height: 1.6; }
+.aging { margin-bottom: 14px; }
+.aging-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #eceff1; }
+.aging-seg { height: 100%; }

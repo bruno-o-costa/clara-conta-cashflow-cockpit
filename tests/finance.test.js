@@ -236,3 +236,12 @@ test("overdue titles are excluded from base forecast; collectOverdue simulates 7
   const pfBase = F.prescriptiveForecast(state, 13, {});
   assert.ok(pf.gap < pfBase.gap, "effective collection shrinks the gap");
 });
+
+test("concentration ranks clients by open receivables share", () => {
+  const conc = F.concentration(state.receivables);
+  assert.ok(conc.top);
+  assert.ok(conc.top.share > 0 && conc.top.share < 1);
+  assert.equal(conc.ranked[0].payer, conc.top.payer);
+  const sumShares = conc.ranked.reduce((s, r) => s + r.share, 0);
+  assert.ok(Math.abs(sumShares - 1) < 0.001);
+});

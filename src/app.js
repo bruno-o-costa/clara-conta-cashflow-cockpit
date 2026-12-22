@@ -28,6 +28,47 @@
   function el(id) { return document.getElementById(id); }
   function sum(items) { return items.reduce(function (s, i) { return s + i.amount; }, 0); }
   function readOnly() { return role === "contador"; }
+
+  // Strong role differentiation: each profile lands on a different
+  // screen, sees different tabs in a different order, different KPIs
+  // and different tasks. Permission alone is not an experience.
+  var ROLE_CONFIG = {
+    cfo: {
+      defaultTab: "inicio",
+      tabs: ["inicio", "pagar", "receber", "caixa", "auditoria"],
+      homeTitle: "Decisões da semana",
+      homeSubtitle: "O que precisa da sua decisão — o resto a equipe opera.",
+    },
+    tesouraria: {
+      defaultTab: "caixa",
+      tabs: ["caixa", "inicio", "pagar", "receber", "auditoria"],
+      homeTitle: "Caixa sob controle?",
+      homeSubtitle: "Forecast, cenários e alavancas com custo — seu trabalho é o buraco não acontecer.",
+    },
+    analista: {
+      defaultTab: "pagar",
+      tabs: ["pagar", "receber", "inicio", "auditoria"],
+      homeTitle: "Suas filas de hoje",
+      homeSubtitle: "Exceções primeiro: aprovações dentro da alçada, cobrança e documentos pendentes.",
+    },
+    contador: {
+      defaultTab: "auditoria",
+      tabs: ["auditoria", "receber", "pagar"],
+      homeTitle: "Auditoria e documentos",
+      homeSubtitle: "Somente leitura: trilha completa, documentos fiscais e exportação.",
+    },
+  };
+
+  function applyRoleLayout() {
+    var cfg = ROLE_CONFIG[role];
+    document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
+      var idx = cfg.tabs.indexOf(btn.dataset.tab);
+      btn.style.display = idx >= 0 ? "" : "none";
+      btn.style.order = idx;
+    });
+    el("home-title").textContent = cfg.homeTitle;
+    el("home-subtitle").textContent = cfg.homeSubtitle;
+  }
   function scenarioName() {
     var parts = [];
     if (scenario.delayDays) parts.push("clientes atrasam " + scenario.delayDays + " dias");
@@ -72,12 +113,35 @@
     var weeks = forecastWeeks();
     var lowest = weeks.reduce(function (m, w) { return w.closingBalance < m.closingBalance ? w : m; }, weeks[0]);
     var rs = F.riskStatus(state);
-    el("kpis").innerHTML = [
-      ["Saldo livre", F.formatBRL(rs.available), F.formatBRL(rs.underReview) + " em análise de segurança"],
-      ["A receber (aberto)", F.formatBRL(sum(open)), open.length + " títulos · Pix, boleto e cartão"],
-      ["A pagar (aprovado + pendente)", F.formatBRL(sum(approved) + sum(pending)), pending.length + " aguardando aprovação"],
-      ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + " · " + scenarioName().toLowerCase()],
-    ].map(function (k) {
+    var overdue = open.filter(function (r) { return r.type !== "cartao" && r.dueInDays < 0; });
+    var exceptions = pending.filter(function (x) { return F.payableRisks(x, state.payables).length; });
+    var kpiSets = {
+      cfo: [
+        ["Saldo livre", F.formatBRL(rs.available), F.formatBRL(rs.underReview) + " em análise de segurança"],
+        ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + " · " + scenarioName().toLowerCase()],
+        ["Aprovações esperando você", String(pending.filter(function (x) { return x.amount > state.policy.managerUpTo; }).length), "acima da alçada da tesouraria"],
+        ["Vencidos a cobrar", F.formatBRL(sum(overdue)), overdue.length + " título(s) em régua"],
+      ],
+      tesouraria: [
+        ["Saldo livre", F.formatBRL(rs.available), F.formatBRL(rs.underReview) + " retidos em análise"],
+        ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + " · " + scenarioName().toLowerCase()],
+        ["A receber (aberto)", F.formatBRL(sum(open)), open.length + " títulos · Pix, boleto e cartão"],
+        ["A pagar (aprovado + pendente)", F.formatBRL(sum(approved) + sum(pending)), pending.length + " aguardando aprovação"],
+      ],
+      analista: [
+        ["Fila de aprovação", String(pending.length), exceptions.length + " com alerta de risco"],
+        ["Dentro da sua alçada", String(pending.filter(function (x) { return F.canApprove(role, x.amount, state.policy).allowed; }).length), "até " + F.formatBRL(state.policy.autoApproveUpTo) + " você aprova; resto encaminha"],
+        ["Vencidos a cobrar", F.formatBRL(sum(overdue)), overdue.length + " título(s) aguardando régua"],
+        ["Documentos pendentes", String(rs.pendingDocuments), "para liberar " + F.formatBRL(rs.underReview) + " em análise"],
+      ],
+      contador: [
+        ["Ações registradas", String(state.auditLog.length), "nesta sessão, com perfil e horário"],
+        ["Documentos fiscais", String(rs.documents.length - rs.pendingDocuments) + " de " + rs.documents.length, rs.pendingDocuments + " pendente(s)"],
+        ["A receber (aberto)", F.formatBRL(sum(open)), "somente leitura"],
+        ["A pagar (aberto)", F.formatBRL(sum(approved) + sum(pending)), "somente leitura"],
+      ],
+    };
+    el("kpis").innerHTML = kpiSets[role].map(function (k) {
       return '<div class="kpi"><div class="label">' + k[0] + '</div><div class="value">' + k[1] +
         '</div><div class="note">' + k[2] + "</div></div>";
     }).join("");
@@ -88,8 +152,10 @@
     el("risk-status-tag").textContent = rs.status;
     var pct = Math.round(rs.pctUnderReview * 100);
     var docs = rs.documents.map(function (d, i) {
+      var canUpload = role === "analista" || role === "contador";
       var action = d.status === "pendente"
-        ? (readOnly() ? '<span class="tag risk">pendente</span>' : '<button data-doc="' + i + '">Enviar documento</button>')
+        ? (canUpload ? '<button data-doc="' + i + '">Enviar documento</button>'
+                     : '<span class="tag status">aguardando o analista</span>')
         : '<span class="tag tier">' + d.status + "</span>";
       return '<div class="doc-row"><span>' + d.name + "</span>" + action + "</div>";
     }).join("");
@@ -141,12 +207,20 @@
       }
     });
     var rs = F.riskStatus(state);
-    if (rs.pendingDocuments > 0 && !readOnly()) {
-      items.push({
-        title: rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + " em análise",
-        meta: rs.deadlineLabel + " · " + rs.humanSla,
-        tab: "inicio", cta: "Enviar acima",
-      });
+    if (rs.pendingDocuments > 0) {
+      if (role === "analista" || role === "contador") {
+        items.push({
+          title: "Enviar " + rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + " em análise",
+          meta: rs.deadlineLabel + " · " + rs.humanSla,
+          tab: "inicio", cta: "Enviar acima",
+        });
+      } else {
+        items.push({
+          title: F.formatBRL(rs.underReview) + " em análise — aguardando documento do analista",
+          meta: rs.deadlineLabel + " · você só é acionado se escalar",
+          tab: "inicio", cta: "Acompanhar",
+        });
+      }
     }
     var overdue = state.receivables.filter(function (r) {
       return r.status === "open" && r.type !== "cartao" && r.dueInDays < 0 && !r.cadenceSent;
@@ -159,11 +233,12 @@
       });
     }
     if (readOnly()) {
-      items = [{
-        title: "Visão de leitura do contador",
-        meta: "Trilha de auditoria completa e exportável na aba Auditoria. Nenhuma ação operacional neste perfil.",
+      items = items.filter(function (i) { return i.tab !== "caixa"; });
+      items.push({
+        title: "Exportar trilha de auditoria",
+        meta: "Registro completo com perfil e horário de cada ação.",
         tab: "auditoria", cta: "Abrir auditoria",
-      }];
+      });
     }
     el("decision-queue").innerHTML = items.length ? items.map(function (i) {
       return '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
@@ -425,6 +500,7 @@
   }
 
   function render() {
+    applyRoleLayout();
     el("company-name").textContent = state.company + " · " + roleLabels[role];
     renderKpis();
     renderRisk();
@@ -449,7 +525,8 @@
     confirmId = null;
     log("Perfil alterado para " + role);
     toast("Agora você está vendo como: " + roleLabels[role]);
-    switchTab("inicio");
+    applyRoleLayout();
+    switchTab(ROLE_CONFIG[role].defaultTab);
     render();
   });
 

@@ -193,3 +193,5 @@ abbr { text-decoration: underline dotted; cursor: help; }
 button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-visible {
   outline: 3px solid #f59e0b; outline-offset: 2px;
 }
+
+.home-title { margin: 2px 0 10px; font-size: 19px; }

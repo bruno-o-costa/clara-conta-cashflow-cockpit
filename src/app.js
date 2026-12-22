@@ -41,19 +41,19 @@
     },
     tesouraria: {
       defaultTab: "caixa",
-      tabs: ["caixa", "inicio", "pagar", "receber", "auditoria"],
+      tabs: ["inicio", "pagar", "receber", "caixa", "auditoria"],
       homeTitle: "Caixa sob controle?",
       homeSubtitle: "Forecast, cenários e alavancas com custo — seu trabalho é o buraco não acontecer.",
     },
     analista: {
       defaultTab: "pagar",
-      tabs: ["pagar", "receber", "inicio", "auditoria"],
+      tabs: ["inicio", "pagar", "receber", "auditoria"],
       homeTitle: "Suas filas de hoje",
       homeSubtitle: "Exceções primeiro: aprovações dentro da alçada, cobrança e documentos pendentes.",
     },
     contador: {
       defaultTab: "auditoria",
-      tabs: ["auditoria", "receber", "pagar"],
+      tabs: ["pagar", "receber", "auditoria"],
       homeTitle: "Auditoria e documentos",
       homeSubtitle: "Somente leitura: trilha completa, documentos fiscais e exportação.",
     },
@@ -61,10 +61,12 @@
 
   function applyRoleLayout() {
     var cfg = ROLE_CONFIG[role];
+    // Canonical tab order never changes across profiles (muscle memory,
+    // shared screens); profiles differ by landing tab, visibility and
+    // content — not by reshuffling navigation.
     document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
-      var idx = cfg.tabs.indexOf(btn.dataset.tab);
-      btn.style.display = idx >= 0 ? "" : "none";
-      btn.style.order = idx;
+      btn.style.display = cfg.tabs.indexOf(btn.dataset.tab) >= 0 ? "" : "none";
+      btn.style.order = "";
     });
     el("home-title").textContent = cfg.homeTitle;
     el("home-subtitle").textContent = cfg.homeSubtitle;

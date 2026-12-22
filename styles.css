@@ -285,3 +285,30 @@ svg { max-width: 100%; height: auto; }
 /* discreet button level */
 button.ghost { border-color: transparent; color: var(--primary); background: transparent; }
 button.ghost:hover { background: var(--primary-soft); filter: none; }
+
+/* Block 3: desktop tables + short chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip {
+  font-size: 12px; font-weight: 500; color: var(--muted);
+  background: #f1f4f6; border-radius: 999px; padding: 3px 9px;
+}
+.chip.ok { background: var(--lime-soft); color: #3d6212; }
+.table-head { display: none; }
+@media (min-width: 861px) {
+  .table-head {
+    display: grid; grid-template-columns: 2fr 130px 190px 140px 250px; gap: 16px;
+    padding: 8px 10px; font-size: 12px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; color: var(--muted); border-bottom: 2px solid var(--line);
+  }
+  .table-head .num { text-align: right; }
+  .table-head.recv-head { grid-template-columns: 2fr 170px 140px; }
+  .row.table-row {
+    display: grid; grid-template-columns: 2fr 130px 190px 140px 250px;
+    gap: 16px; align-items: center;
+  }
+  .row.table-row.recv-row { grid-template-columns: 2fr 170px 140px; }
+  .table-row .amount { text-align: right; }
+  .table-row .cell { font-size: 14px; color: var(--muted); }
+  .table-row .actions { margin-top: 0; flex-wrap: wrap; }
+  .table-row .confirm-box { grid-column: 1 / -1; }
+}

@@ -578,16 +578,23 @@
           p.supplier + " " + F.formatBRL(p.amount) + '">Aprovar</button>' +
           '<button data-reject="' + p.id + '">Rejeitar</button></div>';
       }
-      var matchNote = p.match ? " · conferência pedido×nota×recebimento: " + p.match : "";
-      var ddaNote = p.dda ? " · boleto no DDA (débito direto autorizado)" : "";
-      var rsNote = p.riscoSacado ? " · risco sacado disponível ao fornecedor" : "";
-      var fwdNote = "";
-      return '<div class="row" data-row="' + p.id + '"><div><div class="main">' + p.supplier + tags + "</div>" +
-        '<div class="meta">' + p.invoice + " · " + p.method + " · vence em " + p.dueInDays + " dias" +
-        matchNote + ddaNote + rsNote + fwdNote + " · " +
-        '<span class="tag tier">' + tierLabels[tier] + "</span></div>" + actions + "</div>" +
-        '<div class="amount">' + F.formatBRL(p.amount) + "</div></div>";
-    }).join("") || '<p class="hint">Nada aguardando aprovação.</p>';
+      var chips = '<span class="chip">' + p.invoice + '</span><span class="chip">' + p.method + "</span>" +
+        (p.match ? '<span class="chip">conferência: ' + p.match + "</span>" : "") +
+        (p.dda ? '<span class="chip">DDA</span>' : "") +
+        (p.riscoSacado ? '<span class="chip">risco sacado</span>' : "");
+      return '<div class="row table-row" data-row="' + p.id + '">' +
+        '<div class="cell-main"><div class="main">' + p.supplier + "</div>" +
+        '<div class="chips">' + chips + "</div></div>" +
+        '<div class="cell">vence em ' + p.dueInDays + " dias</div>" +
+        '<div class="cell">' + (tags || '<span class="chip ok">sem alerta</span>') +
+        '<div class="chips"><span class="chip">' + tierLabels[tier] + "</span></div></div>" +
+        '<div class="amount">' + F.formatBRL(p.amount) + "</div>" +
+        '<div class="cell-actions">' + actions + "</div></div>";
+    }).join("");
+    el("payables").innerHTML = visible.length
+      ? '<div class="table-head"><span>Fornecedor</span><span>Vencimento</span><span>Risco · alçada</span><span class="num">Valor</span><span>Ação</span></div>' +
+        el("payables").innerHTML
+      : '<p class="hint">Nada aguardando aprovação.</p>';
 
     el("payables").querySelectorAll("[data-approve]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -651,25 +658,28 @@
   function renderReceivables() {
     var open = state.receivables.filter(function (r) { return r.status === "open"; });
     el("receivables").innerHTML = open.map(function (r) {
-      var extra = "";
+      var chips = '<span class="chip">' + typeLabels[r.type] + "</span>";
       if (r.type === "cartao") {
         var ant = F.anticipation(r.amount, state.anticipationRate, r.dueInDays);
-        extra = " · antecipar hoje libera " + F.formatBRL(ant.net) + " (custo " + F.formatBRL(ant.discount) + ")";
+        chips += '<span class="chip">antecipar libera ' + F.formatBRL(ant.net) + "</span>";
+      }
+      if (r.finePct) {
+        var today = F.cobvAmount(r, 0);
+        chips += '<span class="chip">pagando hoje: ' + F.formatBRL(today.total) + "</span>";
       }
       var overdue = r.dueInDays < 0;
       var dueNote = overdue
         ? '<span class="overdue">vencido há ' + Math.abs(r.dueInDays) + " dias</span>"
         : "vence em " + r.dueInDays + " dias";
-      var cobvNote = "";
-      if (r.finePct) {
-        var today = F.cobvAmount(r, 0);
-        cobvNote = " · pagando hoje: " + F.formatBRL(today.total) +
-          (today.daysLate ? " (multa " + F.formatBRL(today.fine) + " + juros " + F.formatBRL(today.interest) + ")" : "");
-      }
-      return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
-        '<div class="meta">' + typeLabels[r.type] + " · " + dueNote + cobvNote + extra + "</div></div>" +
+      return '<div class="row table-row recv-row"><div class="cell-main"><div class="main">' + r.payer + "</div>" +
+        '<div class="chips">' + chips + '</div></div><div class="cell">' + dueNote + "</div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
+    if (open.length) {
+      el("receivables").innerHTML =
+        '<div class="table-head recv-head"><span>Cliente</span><span>Vencimento</span><span class="num">Valor</span></div>' +
+        el("receivables").innerHTML;
+    }
   }
 
   function renderWorkingCapital() {

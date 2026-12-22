@@ -227,7 +227,7 @@
     state.payables.filter(function (p) { return p.status === "pending"; }).forEach(function (p) {
       var risks = F.payableRisks(p, state.payables);
       var auth = F.canApprove(role, p.amount, state.policy);
-      if (risks.length || auth.allowed) {
+      if ((risks.length || auth.allowed) && !(p.forwarded && !auth.allowed)) {
         items.push({
           title: (risks.length ? "⚠ " : "") + "Aprovar " + p.supplier + " · " + F.formatBRL(p.amount),
           meta: p.invoice + " · vence em " + p.dueInDays + " dias" +
@@ -376,6 +376,10 @@
           '<option value="solicitação indevida">Solicitação indevida</option></select>' +
           '<button class="approve" data-confirm-reject="' + p.id + '">Confirmar rejeição</button>' +
           '<button data-cancel-reject="1">Voltar</button></div></div>';
+      } else if (!auth.allowed && p.forwarded) {
+        actions = '<div class="actions"><span class="tag tier">encaminhado — aguardando ' +
+          (tier === "manager" ? "tesouraria" : "CFO") + '</span>' +
+          '<button data-reject="' + p.id + '">Rejeitar</button></div>';
       } else if (!auth.allowed) {
         // Authority limits approving, not blocking: anyone operating the
         // queue can reject with a reason, whatever the amount.
@@ -390,7 +394,7 @@
       var matchNote = p.match ? " · conferência pedido×nota×recebimento: " + p.match : "";
       var ddaNote = p.dda ? " · boleto no DDA (débito direto autorizado)" : "";
       var rsNote = p.riscoSacado ? " · risco sacado disponível ao fornecedor" : "";
-      var fwdNote = p.forwarded ? " · encaminhado para aprovação" : "";
+      var fwdNote = "";
       return '<div class="row" data-row="' + p.id + '"><div><div class="main">' + p.supplier + tags + "</div>" +
         '<div class="meta">' + p.invoice + " · " + p.method + " · vence em " + p.dueInDays + " dias" +
         matchNote + ddaNote + rsNote + fwdNote + " · " +
@@ -434,7 +438,10 @@
         var p = state.payables.find(function (x) { return x.id === btn.dataset.forward; });
         p.forwarded = true;
         log("Pagamento encaminhado para aprovação: " + p.supplier + " · " + F.formatBRL(p.amount));
-        toast("Encaminhado: " + p.supplier + " · " + F.formatBRL(p.amount));
+        toast("Encaminhado: " + p.supplier + " · " + F.formatBRL(p.amount), function () {
+          p.forwarded = false;
+          log("Encaminhamento desfeito: " + p.supplier + " · " + p.invoice);
+        });
         render();
       });
     });

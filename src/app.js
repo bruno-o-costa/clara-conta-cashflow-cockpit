@@ -392,28 +392,51 @@
     var weeks = forecastWeeks();
     var max = Math.max.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([state.balance, state.safetyBuffer]));
     var min = Math.min.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([0]));
-    var width = 1040, height = 230, pad = 44;
-    var stepX = (width - pad * 2) / (weeks.length - 1);
-    function y(v) { return height - 30 - ((v - min) / (max - min || 1)) * (height - 64); }
-    var points = weeks.map(function (w, i) { return { x: pad + i * stepX, y: y(w.closingBalance), w: w }; });
+    var width = 1040, height = 260, padL = 92, padR = 24, padT = 34, padB = 34;
+    var stepX = (width - padL - padR) / (weeks.length - 1);
+    function y(v) { return height - padB - ((v - min) / (max - min || 1)) * (height - padT - padB); }
+    function compact(v) {
+      return "R$ " + Math.round(v / 1000) + " mil";
+    }
+    function weekDate(i) {
+      var d = new Date();
+      d.setDate(d.getDate() + i * 7);
+      return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2);
+    }
+    var points = weeks.map(function (w, i) { return { x: padL + i * stepX, y: y(w.closingBalance), w: w }; });
     var path = points.map(function (p, i) { return (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ");
+    var area = path + " L" + points[points.length - 1].x + "," + (height - padB) + " L" + points[0].x + "," + (height - padB) + " Z";
     var lowest = weeks.reduce(function (m, w) { return w.closingBalance < m.closingBalance ? w : m; }, weeks[0]);
-    var dots = points.map(function (p) {
-      var isLow = p.w.week === lowest.week;
-      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (isLow ? 6 : 4) + '" fill="' + (isLow ? "#c2271b" : "#0a63d1") + '">' +
-        "<title>Semana " + p.w.week + ": " + F.formatBRL(p.w.closingBalance) + "</title></circle>" +
-        (isLow ? '<text x="' + p.x + '" y="' + (p.y - 12) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#c2271b">' +
-          F.formatBRL(p.w.closingBalance) + " · S" + p.w.week + "</text>" : "") +
-        '<text x="' + p.x + '" y="' + (height - 8) + '" text-anchor="middle" font-size="11" fill="#5b6b82">S' + p.w.week + "</text>";
-    }).join("");
     var floorY = y(state.safetyBuffer);
+
+    // Y axis: gridlines with values, so the chart answers "how much".
+    var ticks = "";
+    for (var t = 0; t <= 4; t++) {
+      var v = min + (max - min) * t / 4;
+      ticks += '<line x1="' + padL + '" x2="' + (width - padR) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e6eaed"/>' +
+        '<text x="' + (padL - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end" font-size="12" fill="#5f6b73">' + compact(v) + "</text>";
+    }
+    var dots = points.map(function (p, i) {
+      var isLow = p.w.week === lowest.week;
+      var below = p.w.closingBalance < state.safetyBuffer;
+      var labelY = p.y < floorY ? p.y - 14 : p.y + 22;
+      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (isLow ? 6 : 4) + '" fill="' + (below ? "#c2271b" : "#0a63d1") + '">' +
+        "<title>" + weekDate(i) + " (semana " + p.w.week + "): " + F.formatBRL(p.w.closingBalance) + "</title></circle>" +
+        (isLow ? '<text x="' + p.x + '" y="' + labelY + '" text-anchor="middle" font-size="13" font-weight="700" fill="#c2271b">' +
+          F.formatBRL(p.w.closingBalance) + " · " + weekDate(i) + "</text>" : "") +
+        (i % 2 === 0 ? '<text x="' + p.x + '" y="' + (height - 10) + '" text-anchor="middle" font-size="12" fill="#5f6b73">' + weekDate(i) + "</text>" : "");
+    }).join("");
+
     el("forecast-chart").innerHTML =
       '<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" aria-label="Forecast de saldo semanal, pior saldo ' +
       F.formatBRL(lowest.closingBalance) + " na semana " + lowest.week + '">' +
-      '<line x1="' + pad + '" x2="' + (width - pad) + '" y1="' + floorY + '" y2="' + floorY + '" stroke="#c2271b" stroke-dasharray="6 5" stroke-width="1.5"/>' +
-      '<text x="' + (width - pad) + '" y="' + (floorY - 6) + '" text-anchor="end" font-size="12" fill="#c2271b">piso de segurança ' +
+      '<defs><clipPath id="below-floor"><rect x="' + padL + '" y="' + floorY + '" width="' + (width - padL - padR) + '" height="' + (height - padB - floorY) + '"/></clipPath></defs>' +
+      ticks +
+      '<path d="' + area + '" fill="rgba(10,99,209,.10)"/>' +
+      '<path d="' + area + '" fill="rgba(194,39,27,.16)" clip-path="url(#below-floor)"/>' +
+      '<line x1="' + padL + '" x2="' + (width - padR) + '" y1="' + floorY + '" y2="' + floorY + '" stroke="#c2271b" stroke-dasharray="6 5" stroke-width="1.5"/>' +
+      '<text x="' + (width - padR) + '" y="' + (floorY - 8) + '" text-anchor="end" font-size="12" font-weight="600" fill="#c2271b">piso de segurança ' +
       F.formatBRL(state.safetyBuffer) + "</text>" +
-      '<path d="' + path + " L" + points[points.length - 1].x + "," + (height - 30) + " L" + points[0].x + "," + (height - 30) + ' Z" fill="rgba(10,99,209,.10)"/>' +
       '<path d="' + path + '" fill="none" stroke="#0a63d1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + dots + "</svg>";
     var simulating = scenario.anticipate || scenario.delayDays || scenario.collectOverdue;
     el("scenario-label").textContent = scenarioName() +

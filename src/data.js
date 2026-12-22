@@ -56,6 +56,8 @@
       { id: "p6", supplier: "Aluguel CD Guarulhos", invoice: "Recibo 12/2026", amount: 68000, dueInDays: 15, method: "Pix", status: "approved", earlyDiscountPct: 0 },
       { id: "p7", supplier: "Folha de pagamento", invoice: "Competência 12/2026", amount: 214000, dueInDays: 18, method: "Pix", status: "approved", earlyDiscountPct: 0 },
       { id: "p8", supplier: "TransBrasil Fretes", invoice: "NF 87980", amount: 81200, dueInDays: -6, method: "Pix", status: "paid", earlyDiscountPct: 0 },
+      { id: "p9", supplier: "Papelaria Central", invoice: "NF 2210", amount: 2850, dueInDays: 3, method: "Pix", status: "pending", earlyDiscountPct: 0, match: "ok" },
+      { id: "p10", supplier: "Manutenção Predial Ágil", invoice: "NF 1187", amount: 3640, dueInDays: 5, method: "Pix", status: "pending", earlyDiscountPct: 0, bankAccountChanged: true, match: "ok" },
       { id: "p9", supplier: "TransBrasil Fretes", invoice: "NF 87654", amount: 79850, dueInDays: -13, method: "Pix", status: "paid", earlyDiscountPct: 0 },
       { id: "p10", supplier: "Impostos federais", invoice: "DARF 12/2026", amount: 47300, dueInDays: 22, method: "Boleto", status: "pending", earlyDiscountPct: 0 },
     ],

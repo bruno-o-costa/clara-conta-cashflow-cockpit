@@ -10,6 +10,7 @@
   var role = "cfo";
   var scenario = { anticipate: false, delayDays: 0 };
   var confirmId = null;
+  var rejectId = null;
 
   var roleLabels = {
     cfo: "CFO / Dono — decide e aprova qualquer valor",
@@ -366,8 +367,20 @@
           ". Aprovar mesmo assim registra sua decisão na auditoria." +
           '<div class="actions"><button class="approve" data-confirm="' + p.id + '">Confirmar aprovação</button>' +
           '<button data-cancel="1">Cancelar</button></div></div>';
+      } else if (rejectId === p.id) {
+        actions = '<div class="confirm-box reject-box">Rejeitar exige motivo — fica registrado na auditoria e quem solicitou é notificado.' +
+          '<div class="actions"><select data-reject-reason="' + p.id + '" aria-label="Motivo da rejeição">' +
+          '<option value="duplicidade confirmada">Duplicidade confirmada</option>' +
+          '<option value="nota divergente do pedido/recebimento">Nota divergente</option>' +
+          '<option value="dados bancários não conferem">Dados bancários não conferem</option>' +
+          '<option value="solicitação indevida">Solicitação indevida</option></select>' +
+          '<button class="approve" data-confirm-reject="' + p.id + '">Confirmar rejeição</button>' +
+          '<button data-cancel-reject="1">Voltar</button></div></div>';
       } else if (!auth.allowed) {
-        actions = '<div class="actions"><button data-forward="' + p.id + '">Encaminhar para aprovação</button></div>' +
+        // Authority limits approving, not blocking: anyone operating the
+        // queue can reject with a reason, whatever the amount.
+        actions = '<div class="actions"><button data-forward="' + p.id + '">Encaminhar para aprovação</button>' +
+          '<button data-reject="' + p.id + '">Rejeitar</button></div>' +
           '<div class="meta">' + auth.reason + "</div>";
       } else {
         actions = '<div class="actions"><button class="approve" data-approve="' + p.id + '" aria-label="Aprovar ' +
@@ -403,8 +416,17 @@
       btn.addEventListener("click", function () { confirmId = null; render(); });
     });
     el("payables").querySelectorAll("[data-reject]").forEach(function (btn) {
+      btn.addEventListener("click", function () { rejectId = btn.dataset.reject; confirmId = null; render(); });
+    });
+    el("payables").querySelectorAll("[data-cancel-reject]").forEach(function (btn) {
+      btn.addEventListener("click", function () { rejectId = null; render(); });
+    });
+    el("payables").querySelectorAll("[data-confirm-reject]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        decide(state.payables.find(function (x) { return x.id === btn.dataset.reject; }), "rejected");
+        var sel = el("payables").querySelector('[data-reject-reason="' + btn.dataset.confirmReject + '"]');
+        var p = state.payables.find(function (x) { return x.id === btn.dataset.confirmReject; });
+        rejectId = null;
+        decide(p, "rejected", false, sel ? sel.value : "");
       });
     });
     el("payables").querySelectorAll("[data-forward]").forEach(function (btn) {
@@ -418,11 +440,13 @@
     });
   }
 
-  function decide(p, status, withRisk) {
+  function decide(p, status, withRisk, reason) {
     var previous = p.status;
     p.status = status;
     log((status === "approved" ? "Pagamento aprovado" : "Pagamento rejeitado") +
-      (withRisk ? " (com alerta confirmado)" : "") + ": " + p.supplier + " · " + p.invoice + " · " + F.formatBRL(p.amount));
+      (withRisk ? " (com alerta confirmado)" : "") +
+      (reason ? " — motivo: " + reason : "") +
+      ": " + p.supplier + " · " + p.invoice + " · " + F.formatBRL(p.amount));
     toast((status === "approved" ? "Aprovado" : "Rejeitado") + ": " + p.supplier + " · " + F.formatBRL(p.amount), function () {
       p.status = previous;
       log("Decisão desfeita: " + p.supplier + " · " + p.invoice);

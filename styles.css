@@ -249,3 +249,8 @@ svg { max-width: 100%; height: auto; }
   padding: 14px 16px; font-size: 13px; line-height: 1.6;
   box-shadow: 0 16px 40px rgba(31,34,35,.35); animation: fade .18s ease;
 }
+.reject-box { background: var(--amber-soft); border-color: #ecd9ac; color: var(--amber); }
+.reject-box select {
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px;
+  font-size: 13px; font-family: inherit; background: #fff; color: var(--ink);
+}

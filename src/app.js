@@ -190,7 +190,7 @@
         title: "Caixa fura o piso na semana " + pf.tightWeek + " — buraco de " + F.formatBRL(pf.gap),
         meta: "Alavanca mais barata: " + pf.levers[0].title.toLowerCase() + " (custo " +
           (pf.levers[0].cost > 0 ? F.formatBRL(pf.levers[0].cost) : "R$ 0") + "). Detalhe na aba Caixa.",
-        tab: "caixa", cta: "Ver prescrição",
+        tab: "caixa", anchor: "prescription", cta: "Ver prescrição",
       });
     }
     state.payables.filter(function (p) { return p.status === "pending"; }).forEach(function (p) {
@@ -242,10 +242,18 @@
     }
     el("decision-queue").innerHTML = items.length ? items.map(function (i) {
       return '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
-        '</div></div><button data-goto="' + i.tab + '">' + i.cta + "</button></div>";
+        '</div></div><button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") + ">" + i.cta + "</button></div>";
     }).join("") : '<p class="hint">Nada esperando você agora.</p>';
     el("decision-queue").querySelectorAll("[data-goto]").forEach(function (btn) {
-      btn.addEventListener("click", function () { switchTab(btn.dataset.goto); });
+      btn.addEventListener("click", function () {
+        switchTab(btn.dataset.goto);
+        if (btn.dataset.anchor) {
+          var target = el(btn.dataset.anchor);
+          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        } else {
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+      });
     });
   }
 

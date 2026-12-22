@@ -128,18 +128,22 @@
 
     var cardReceivables = openReceivables.filter(function (r) { return r.type === "cartao"; });
     var cardTotal = cardReceivables.reduce(function (s, r) { return s + r.amount; }, 0);
-    if (cardTotal > 0) {
+    // Only the free parcel (sem gravame) can be anticipated — same base as
+    // the prescription lever, so insight and prescription never disagree.
+    var freeCard = agendaSummary(state.receivables).reduce(function (sum, u) { return sum + u.free; }, 0);
+    if (freeCard > 0) {
       var avgDays =
         cardReceivables.reduce(function (s, r) { return s + r.dueInDays * r.amount; }, 0) / cardTotal;
-      var ant = anticipation(cardTotal, state.anticipationRate, avgDays);
-      var od = overdraftCost(cardTotal, state.overdraftRate, avgDays);
+      var ant = anticipation(freeCard, state.anticipationRate, avgDays);
+      var od = overdraftCost(freeCard, state.overdraftRate, avgDays);
       out.push({
         kind: "receivables",
-        title: "Antecipar recebíveis de cartão custa " + formatBRL(ant.discount),
+        title: "Antecipar a parcela livre do cartão custa " + formatBRL(ant.discount),
         body:
-          formatBRL(cardTotal) + " vencem em média em " + Math.round(avgDays) +
+          formatBRL(freeCard) + " livres de gravame (de " + formatBRL(cardTotal) +
+          " em recebíveis de cartão) vencem em média em " + Math.round(avgDays) +
           " dias. Antecipar a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") +
-          "% a.m. libera " + formatBRL(ant.net) + " hoje; cobrir o mesmo buraco no cheque especial custaria " +
+          "% a.m. libera " + formatBRL(ant.net) + " hoje; cobrir o mesmo valor no cheque especial custaria " +
           formatBRL(od) + ".",
       });
     }

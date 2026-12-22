@@ -218,7 +218,7 @@
   function renderQueue() {
     el("queue-role-note").textContent = "· " + roleLabels[role];
     var items = [];
-    var pf = F.prescriptiveForecast(state, 13, scenario);
+    var pf = F.prescriptiveForecast(state, 13, {}); // queue = real state, not simulation
     if (pf.gap > 0) {
       items.push({
         title: "Caixa fura o piso na semana " + pf.tightWeek + " — buraco de " + F.formatBRL(pf.gap),
@@ -336,11 +336,20 @@
   }
 
   function renderPrescription() {
-    var pf = F.prescriptiveForecast(state, 13, scenario);
+    // Prescription is about the real state, not the simulated one:
+    // simulating that collection works does not collect anything.
+    var pf = F.prescriptiveForecast(state, 13, {});
+    var pfSim = F.prescriptiveForecast(state, 13, scenario);
+    var simulating = scenario.anticipate || scenario.delayDays || scenario.collectOverdue;
     if (pf.gap <= 0) {
-      el("prescription").innerHTML = '<p class="hint">Neste cenário o caixa fica acima do piso de ' + F.formatBRL(pf.buffer) + " nas 13 semanas. Nenhuma alavanca necessária.</p>";
+      el("prescription").innerHTML = '<p class="hint">No estado real, o caixa fica acima do piso de ' + F.formatBRL(pf.buffer) + " nas 13 semanas. Nenhuma alavanca necessária.</p>";
       return;
     }
+    var simNote = simulating
+      ? '<p class="hint">' + (pfSim.gap <= 0
+          ? "No cenário simulado o buraco fecha — mas simulação não executa nada. A ação real continua sendo uma das alavancas abaixo."
+          : "No cenário simulado o buraco seria de " + F.formatBRL(pfSim.gap) + ". A prescrição abaixo é do estado real.") + "</p>"
+      : "";
     var leverActions = {
       "cobrar-vencidos": '<button data-goto="receber" data-anchor="collection">Abrir régua de cobrança</button>',
       "antecipar-ur-livre": state.anticipationExecuted
@@ -371,7 +380,7 @@
     }).join("");
     el("prescription").innerHTML =
       '<h3 style="margin:16px 0 4px;font-size:14px">Prescrição: fechar o buraco de ' + F.formatBRL(pf.gap) +
-      " da semana " + pf.tightWeek + " (" + scenarioName().toLowerCase() + ")</h3>" +
+      " da semana " + pf.tightWeek + " (estado real)</h3>" + simNote +
       '<p class="hint">Ordenadas da mais barata para a mais cara. Simular é nos toggles acima; executar é aqui.</p>' + levers;
     el("prescription").querySelectorAll("[data-goto]").forEach(function (btn) {
       btn.addEventListener("click", function () {

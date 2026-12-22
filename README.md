@@ -63,11 +63,26 @@ a label:
   confirmation, forward instead of approve above their authority.
 - **External accountant** — read-only: audit trail and export.
 
-Tabs (Início / Pagar / Receber / Caixa / Auditoria) instead of one long
+Tabs (Visão geral / Pagar / Receber / Caixa / Auditoria) instead of one long
 page; home is a prioritized decision queue per role; exhaustive detail
 (cadence messages, UR agenda, working capital, audit) sits one layer
 down. Feedback happens at the point of action (toast + undo); the audit
 trail is the record, not the feedback.
+
+Design decisions after user testing (Dec 22, 2026), each validated before
+the next: one protagonist block per profile on the home screen; fixed
+color meaning (red = risk/overdue, amber = under review, green =
+resolved, blue = action only); three button levels with a single primary
+per list; chart paints the below-floor area, labels values and real
+dates; desktop queues are tables with short chips, mobile is its own
+layout (2x2 KPIs, sticky one-line nav); explanation hides behind (i)
+buttons and a side detail panel — value, alert, deadline and action
+never do. Simulation is labeled as simulation and never hides the
+prescription: the prescription and decision queue always reflect the
+real state, and levers execute from the prescription itself. Authority
+limits approving, not blocking: anyone operating the queue can reject
+with a reason at any amount. The safety floor is a stated recommendation
+(payroll + rent + taxes), editable by the manager.
 
 ## Run it
 

@@ -294,7 +294,8 @@
       '<line x1="' + pad + '" x2="' + (width - pad) + '" y1="' + floorY + '" y2="' + floorY + '" stroke="#c2271b" stroke-dasharray="6 5" stroke-width="1.5"/>' +
       '<text x="' + (width - pad) + '" y="' + (floorY - 6) + '" text-anchor="end" font-size="12" fill="#c2271b">piso de segurança ' +
       F.formatBRL(state.safetyBuffer) + "</text>" +
-      '<path d="' + path + '" fill="none" stroke="#0a63d1" stroke-width="2.5"/>' + dots + "</svg>";
+      '<path d="' + path + " L" + points[points.length - 1].x + "," + (height - 30) + " L" + points[0].x + "," + (height - 30) + ' Z" fill="rgba(10,99,209,.10)"/>' +
+      '<path d="' + path + '" fill="none" stroke="#0a63d1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + dots + "</svg>";
     el("scenario-label").textContent = scenarioName() + " — gráfico, indicadores e prescrição usam o mesmo cenário.";
     el("forecast-note").textContent = scenario.anticipate
       ? "Antecipando recebíveis de cartão a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m.: o caixa sobe hoje e o custo aparece no desconto."

@@ -528,9 +528,7 @@
       : "";
     var leverActions = {
       "cobrar-vencidos": '<button data-goto="receber" data-anchor="collection">Abrir régua de cobrança</button>',
-      "antecipar-ur-livre": state.anticipationExecuted
-        ? '<span class="tag tier">antecipação executada</span>'
-        : '<button class="approve" data-execute-anticipation="1">Antecipar agora</button>',
+      "antecipar-ur-livre": '<button class="approve" data-execute-anticipation="1">Antecipar agora</button>',
       "negociar-fornecedor": '<button data-lever-request="Renegociação via risco sacado solicitada">Solicitar risco sacado</button>',
       "capital-giro": '<button data-lever-request="Contratação de capital de giro solicitada">Contratar giro</button>',
       "cheque-especial": "",

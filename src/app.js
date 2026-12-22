@@ -349,6 +349,7 @@
       return (a.group ? groupOrder.indexOf(a.group) + 1 : 0) - (b.group ? groupOrder.indexOf(b.group) + 1 : 0);
     });
     var lastGroup = null;
+    var primaryUsed = false;
     el("decision-queue").innerHTML = items.length ? items.map(function (i) {
       var heading = "";
       if (i.group && i.group !== lastGroup) {
@@ -356,8 +357,12 @@
         var count = items.filter(function (x) { return x.group === i.group; }).length;
         heading = '<h3 class="queue-group">' + i.group + " (" + count + ")</h3>";
       }
+      // Hierarchy inside the list: the first actionable item is the
+      // recommended next action (primary); the rest recede (ghost).
+      var isPrimary = i.cta && !primaryUsed;
+      if (isPrimary) primaryUsed = true;
       var ctaHtml = i.cta
-        ? '<button class="ghost" data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
+        ? '<button class="' + (isPrimary ? "approve" : "ghost") + '" data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
           (i.highlight ? ' data-highlight="' + i.highlight + '"' : "") + ">" + i.cta + "</button>"
         : '<span class="tag status">com outra área</span>';
       return heading + '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +

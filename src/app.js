@@ -135,6 +135,7 @@
     return F.forecast(state.balance, state.receivables, state.payables, 13, {
       anticipate: scenario.anticipate,
       delayDays: scenario.delayDays,
+      collectOverdue: scenario.collectOverdue,
       anticipationRate: state.anticipationRate,
     });
   }

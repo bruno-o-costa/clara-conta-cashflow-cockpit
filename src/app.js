@@ -85,7 +85,7 @@
 
   function renderRisk() {
     var rs = F.riskStatus(state);
-    el("risk-status-tag").textContent = rs.status + " · prazo " + rs.deadlineHours + "h";
+    el("risk-status-tag").textContent = rs.status;
     var pct = Math.round(rs.pctUnderReview * 100);
     var docs = rs.documents.map(function (d, i) {
       var action = d.status === "pendente"
@@ -99,7 +99,11 @@
       rs.partialRelease.join(" e ") + " · " + rs.humanSla + "</div></div>" +
       '<div class="amount">' + F.formatBRL(rs.available) + " livres</div></div>" +
       '<div class="risk-bar"><div style="width:' + pct + '%"></div></div>' +
-      '<div class="meta" style="font-size:12px;color:var(--muted)">' + rs.pendingDocuments + " documento(s) faltando:</div>" + docs;
+      '<div class="meta" style="font-size:12px;color:var(--muted)">Já validado automaticamente (não pedimos o que já temos):</div>' +
+      rs.autoValidated.map(function (v) { return '<div class="doc-row"><span>✓ ' + v + '</span></div>'; }).join("") +
+      '<div class="meta" style="font-size:12px;color:var(--muted);margin-top:8px">' +
+      (rs.pendingDocuments ? rs.pendingDocuments + " documento(s) que só você tem:" : "Nenhum documento faltando.") +
+      " · " + rs.deadlineLabel + "</div>" + docs;
     el("risk-panel").querySelectorAll("[data-doc]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var doc = state.riskReview.documents[Number(btn.dataset.doc)];
@@ -140,7 +144,7 @@
     if (rs.pendingDocuments > 0 && !readOnly()) {
       items.push({
         title: rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + " em análise",
-        meta: "Prazo da análise: " + rs.deadlineHours + "h · " + rs.humanSla,
+        meta: rs.deadlineLabel + " · " + rs.humanSla,
         tab: "inicio", cta: "Enviar acima",
       });
     }

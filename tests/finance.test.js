@@ -184,7 +184,7 @@ test("risk status separates available from under-review and counts documents", (
   const rs = F.riskStatus(state);
   assert.equal(rs.underReview, 120000);
   assert.equal(rs.available, state.balance - 120000);
-  assert.equal(rs.pendingDocuments, 2);
+  assert.equal(rs.pendingDocuments, 1);
   assert.ok(rs.partialRelease.includes("folha de pagamento"));
   assert.ok(rs.pctUnderReview > 0.2 && rs.pctUnderReview < 0.3);
 });
@@ -208,4 +208,18 @@ test("one state: delay and anticipation move forecast and prescription together"
     delayDays: 15, anticipate: true, anticipationRate: state.anticipationRate,
   });
   assert.equal(Math.round(Math.min(...chart.map((w) => w.closingBalance))), Math.round(both.minBalance));
+});
+
+
+test("risk review only asks for what the institution does not have, deadline collapses when complete", () => {
+  const rs = F.riskStatus(state);
+  assert.ok(rs.autoValidated.length >= 2);
+  assert.ok(!rs.documents.some((d) => /comprovante/i.test(d.name)), "no redundant Pix receipt request");
+  assert.ok(rs.deadlineLabel.includes("48h"));
+  const complete = JSON.parse(JSON.stringify(state));
+  complete.riskReview.documents.forEach((d) => { d.status = "enviado"; });
+  const done = F.riskStatus(complete);
+  assert.equal(done.pendingDocuments, 0);
+  assert.ok(done.deadlineLabel.includes("4h úteis"));
+  assert.ok(done.status.includes("documentação completa"));
 });

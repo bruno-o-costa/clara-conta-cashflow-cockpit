@@ -438,8 +438,16 @@
     var available = Math.max(0, state.balance - underReview);
     var docs = review.documents || [];
     var pendingDocs = docs.filter(function (d) { return d.status !== "enviado" && d.status !== "aprovado"; });
+    var complete = pendingDocs.length === 0 && docs.length > 0;
     return {
-      status: review.status || "sem análise ativa",
+      status: complete ? "documentação completa — em conferência" : (review.status || "sem análise ativa"),
+      autoValidated: review.autoValidated || [],
+      // Deadline is dynamic: most of the wait is missing information.
+      // Once the client completes what only they have, the estimate
+      // collapses from 48h to the human-review SLA.
+      deadlineLabel: complete
+        ? "conclusão estimada em até 4h úteis"
+        : "prazo de até " + (review.deadlineHours || 48) + "h — cai quando a documentação completar",
       reasonCategory: review.reasonCategory || null,
       underReview: underReview,
       available: available,

@@ -31,10 +31,17 @@
       deadlineHours: 48,
       humanSla: "analista humano responde em até 4h úteis",
       partialRelease: ["folha de pagamento", "impostos federais"],
+      // Only ask for what the institution does not already have. The Pix
+      // receipt itself adds nothing: payer, amount and txid are already
+      // in the institution's systems. What unlocks is the economic link:
+      // contract + invoice matching the transaction it already sees.
+      autoValidated: [
+        "Pagador identificado: Rede FarmaVida — CNPJ confere com o cadastro",
+        "Valor e data do Pix conferem com a cobrança emitida (txid vinculado)",
+      ],
       documents: [
         { name: "Contrato com a Rede FarmaVida", status: "enviado" },
         { name: "NF-e das entregas de dezembro", status: "pendente" },
-        { name: "Comprovante de origem do Pix", status: "pendente" },
       ],
     },
 

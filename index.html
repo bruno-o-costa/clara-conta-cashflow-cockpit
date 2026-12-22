@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conta PJ — Cashflow Cockpit (protótipo)</title>
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 <body>
   <header class="topbar">
@@ -100,6 +100,11 @@
           </span>
         </div>
         <p class="hint" id="scenario-label"></p>
+        <div class="buffer-control">
+          <label for="buffer-input">Piso de segurança (R$)</label>
+          <input id="buffer-input" type="number" min="0" step="10000" value="300000" />
+          <span class="hint">Recomendado: R$ 300.000 — folha (R$ 214.000) + aluguel (R$ 68.000) + impostos. Edite para o seu apetite de risco.</span>
+        </div>
         <div id="forecast-chart"></div>
         <p class="hint" id="forecast-note"></p>
         <div id="prescription"></div>
@@ -133,8 +138,8 @@
 
   <footer>Protótipo independente, dados fictícios, sem afiliação com a Clara.</footer>
 
-  <script src="src/finance.js?v=11"></script>
-  <script src="src/data.js?v=11"></script>
-  <script src="src/app.js?v=11"></script>
+  <script src="src/finance.js?v=12"></script>
+  <script src="src/data.js?v=12"></script>
+  <script src="src/app.js?v=12"></script>
 </body>
 </html>

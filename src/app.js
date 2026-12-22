@@ -731,6 +731,13 @@
     log("Cenário: antecipação " + (scenario.anticipate ? "ligada" : "desligada"));
     render();
   });
+  el("buffer-input").addEventListener("change", function (event) {
+    var v = Math.max(0, Number(event.target.value) || 0);
+    state.safetyBuffer = v;
+    log("Piso de segurança alterado para " + F.formatBRL(v));
+    toast("Piso de segurança: " + F.formatBRL(v) + " — prescrição recalculada.");
+    render();
+  });
   el("collect-toggle").addEventListener("change", function (event) {
     scenario.collectOverdue = event.target.checked;
     log("Cenário: recuperação de vencidos " + (scenario.collectOverdue ? "ligada" : "desligada"));

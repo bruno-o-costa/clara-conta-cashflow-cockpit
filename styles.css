@@ -254,3 +254,9 @@ svg { max-width: 100%; height: auto; }
   border: 1px solid var(--line); border-radius: 999px; padding: 8px 12px;
   font-size: 13px; font-family: inherit; background: #fff; color: var(--ink);
 }
+.buffer-control { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 6px 0 4px; font-size: 13px; font-weight: 600; }
+.buffer-control input {
+  border: 1px solid var(--line); border-radius: 999px; padding: 8px 14px;
+  font-size: 14px; font-family: inherit; width: 150px; background: #fbfcfd;
+}
+.buffer-control input:focus { border-color: var(--primary); outline: none; background: #fff; }

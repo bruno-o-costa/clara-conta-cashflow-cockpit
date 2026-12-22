@@ -220,11 +220,13 @@
     var items = [];
     var pf = F.prescriptiveForecast(state, 13, {}); // queue = real state, not simulation
     if (pf.gap > 0) {
+      var noCaixa = role === "analista" || role === "contador";
       items.push({
         title: "Caixa fura o piso na semana " + pf.tightWeek + " — buraco de " + F.formatBRL(pf.gap),
         meta: "Alavanca mais barata: " + pf.levers[0].title.toLowerCase() + " (custo " +
-          (pf.levers[0].cost > 0 ? F.formatBRL(pf.levers[0].cost) : "R$ 0") + "). Detalhe na aba Caixa.",
-        tab: "caixa", anchor: "prescription", cta: "Ver prescrição",
+          (pf.levers[0].cost > 0 ? F.formatBRL(pf.levers[0].cost) : "R$ 0") + ")" +
+          (noCaixa ? ". Prescrição e execução ficam com a tesouraria." : ". Detalhe na aba Caixa."),
+        tab: "caixa", anchor: "prescription", cta: noCaixa ? null : "Ver prescrição",
       });
     }
     state.payables.filter(function (p) { return p.status === "pending"; }).forEach(function (p) {
@@ -250,8 +252,9 @@
       if (role === "analista" || role === "contador") {
         items.push({
           title: "Enviar " + rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + " em análise",
-          meta: rs.deadlineLabel + " · " + rs.humanSla,
-          tab: "inicio", anchor: "risk-panel", cta: "Enviar acima",
+          meta: rs.deadlineLabel + " · " + rs.humanSla +
+            (role === "contador" ? " · envio pelo analista, com a nota que você emite" : ""),
+          tab: "inicio", anchor: "risk-panel", cta: role === "contador" ? null : "Enviar acima",
         });
       } else {
         items.push({
@@ -291,9 +294,12 @@
         var count = items.filter(function (x) { return x.group === i.group; }).length;
         heading = '<h3 class="queue-group">' + i.group + " (" + count + ")</h3>";
       }
+      var ctaHtml = i.cta
+        ? '<button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
+          (i.highlight ? ' data-highlight="' + i.highlight + '"' : "") + ">" + i.cta + "</button>"
+        : '<span class="tag status">com outra área</span>';
       return heading + '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
-        '</div></div><button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
-        (i.highlight ? ' data-highlight="' + i.highlight + '"' : "") + ">" + i.cta + "</button></div>";
+        "</div></div>" + ctaHtml + "</div>";
     }).join("") : '<p class="hint">Nada esperando você agora.</p>';
     el("decision-queue").querySelectorAll("[data-goto]").forEach(function (btn) {
       btn.addEventListener("click", function () {

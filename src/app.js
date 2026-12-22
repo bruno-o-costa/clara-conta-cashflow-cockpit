@@ -66,7 +66,33 @@
     // Canonical tab order never changes across profiles (muscle memory,
     // shared screens); profiles differ by landing tab, visibility and
     // content — not by reshuffling navigation.
-    document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
+  
+  // (i) progressive disclosure: explanation/methodology on demand.
+  // Rule: value, alert, deadline and action never hide behind the (i).
+  var infoPop = null;
+  function closeInfo() { if (infoPop) { infoPop.remove(); infoPop = null; } }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeInfo(); });
+  document.addEventListener("click", function (e) {
+    var infoBtn = e.target.closest ? e.target.closest(".info-btn") : null;
+    if (infoBtn) {
+      var wasOpen = infoPop && infoPop.dataset.for === infoBtn.dataset.info;
+      closeInfo();
+      if (!wasOpen) {
+        infoPop = document.createElement("div");
+        infoPop.className = "info-pop";
+        infoPop.dataset.for = infoBtn.dataset.info;
+        infoPop.textContent = infoBtn.dataset.info;
+        document.body.appendChild(infoPop);
+        var r = infoBtn.getBoundingClientRect();
+        infoPop.style.top = (window.scrollY + r.bottom + 8) + "px";
+        infoPop.style.left = Math.max(12, Math.min(window.scrollX + r.left - 12, window.innerWidth - 332)) + "px";
+      }
+      return;
+    }
+    if (infoPop && !(e.target.closest && e.target.closest(".info-pop"))) closeInfo();
+  });
+
+  document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
       btn.style.display = cfg.tabs.indexOf(btn.dataset.tab) >= 0 ? "" : "none";
       btn.style.order = "";
     });
@@ -316,7 +342,7 @@
     el("prescription").innerHTML =
       '<h3 style="margin:16px 0 4px;font-size:14px">Prescrição: fechar o buraco de ' + F.formatBRL(pf.gap) +
       " da semana " + pf.tightWeek + " (" + scenarioName().toLowerCase() + ")</h3>" +
-      '<p class="hint">Alavancas ordenadas por custo em reais por real coberto. Cheque especial por último, sempre.</p>' + levers;
+      '<p class="hint">Ordenadas da mais barata para a mais cara.</p>' + levers;
   }
 
   function renderPayables() {
@@ -436,8 +462,9 @@
       ["Prazo para pagar (DPO)", Math.round(wc.dpo) + " dias", "Contas a pagar abertas ÷ custos mensais"],
       ["Ciclo de conversão de caixa", Math.round(wc.cashConversionCycle) + " dias", "Receber + estoque − pagar"],
     ].map(function (k) {
-      return '<div class="kpi"><div class="label">' + k[0] + '</div><div class="value">' + k[1] +
-        '</div><div class="note">' + k[2] + "</div></div>";
+      return '<div class="kpi"><div class="label">' + k[0] +
+        ' <button type="button" class="info-btn" aria-label="Como é calculado" data-info="' + k[2] + '">i</button></div>' +
+        '<div class="value">' + k[1] + "</div></div>";
     }).join("");
     el("wc-note").textContent =
       "Cada dia a menos no prazo de recebimento libera cerca de " + F.formatBRL(wc.cashPerDayOfDso) +
@@ -511,7 +538,33 @@
   }
 
   function switchTab(name) {
-    document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
+  
+  // (i) progressive disclosure: explanation/methodology on demand.
+  // Rule: value, alert, deadline and action never hide behind the (i).
+  var infoPop = null;
+  function closeInfo() { if (infoPop) { infoPop.remove(); infoPop = null; } }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeInfo(); });
+  document.addEventListener("click", function (e) {
+    var infoBtn = e.target.closest ? e.target.closest(".info-btn") : null;
+    if (infoBtn) {
+      var wasOpen = infoPop && infoPop.dataset.for === infoBtn.dataset.info;
+      closeInfo();
+      if (!wasOpen) {
+        infoPop = document.createElement("div");
+        infoPop.className = "info-pop";
+        infoPop.dataset.for = infoBtn.dataset.info;
+        infoPop.textContent = infoBtn.dataset.info;
+        document.body.appendChild(infoPop);
+        var r = infoBtn.getBoundingClientRect();
+        infoPop.style.top = (window.scrollY + r.bottom + 8) + "px";
+        infoPop.style.left = Math.max(12, Math.min(window.scrollX + r.left - 12, window.innerWidth - 332)) + "px";
+      }
+      return;
+    }
+    if (infoPop && !(e.target.closest && e.target.closest(".info-pop"))) closeInfo();
+  });
+
+  document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
       btn.classList.toggle("active", btn.dataset.tab === name);
       btn.setAttribute("aria-selected", btn.dataset.tab === name ? "true" : "false");
     });
@@ -536,6 +589,32 @@
     renderInsights();
     renderAudit();
   }
+
+
+  // (i) progressive disclosure: explanation/methodology on demand.
+  // Rule: value, alert, deadline and action never hide behind the (i).
+  var infoPop = null;
+  function closeInfo() { if (infoPop) { infoPop.remove(); infoPop = null; } }
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeInfo(); });
+  document.addEventListener("click", function (e) {
+    var infoBtn = e.target.closest ? e.target.closest(".info-btn") : null;
+    if (infoBtn) {
+      var wasOpen = infoPop && infoPop.dataset.for === infoBtn.dataset.info;
+      closeInfo();
+      if (!wasOpen) {
+        infoPop = document.createElement("div");
+        infoPop.className = "info-pop";
+        infoPop.dataset.for = infoBtn.dataset.info;
+        infoPop.textContent = infoBtn.dataset.info;
+        document.body.appendChild(infoPop);
+        var r = infoBtn.getBoundingClientRect();
+        infoPop.style.top = (window.scrollY + r.bottom + 8) + "px";
+        infoPop.style.left = Math.max(12, Math.min(window.scrollX + r.left - 12, window.innerWidth - 332)) + "px";
+      }
+      return;
+    }
+    if (infoPop && !(e.target.closest && e.target.closest(".info-pop"))) closeInfo();
+  });
 
   document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
     btn.addEventListener("click", function () { switchTab(btn.dataset.tab); });

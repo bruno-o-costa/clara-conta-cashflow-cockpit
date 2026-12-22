@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conta PJ — Cashflow Cockpit (protótipo)</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="topbar">
@@ -42,11 +42,10 @@
 
       <section class="card risk-card">
         <div class="card-head">
-          <h2>Valor em análise de segurança</h2>
+          <h2>Valor em análise de segurança <button type="button" class="info-btn" aria-label="Mais informações" data-info="Análise PLD/KYC (Prevenção à Lavagem de Dinheiro e verificação de identidade): você vê o motivo, o prazo e o que falta. Folha e impostos seguem liberados mesmo durante a análise. Só pedimos documentos que a instituição ainda não tem.">i</button></h2>
           <span class="tag status" id="risk-status-tag"></span>
         </div>
         <div id="risk-panel"></div>
-        <p class="hint">Análise <abbr title="Prevenção à Lavagem de Dinheiro e verificação de identidade">PLD/KYC</abbr> com motivo, prazo e o que falta. Folha e impostos liberados.</p>
       </section>
 
       <section class="card">
@@ -58,8 +57,7 @@
     <!-- PAGAR -->
     <div class="tab-panel" data-panel="pagar" hidden>
       <section class="card">
-        <h2>Contas a pagar — fila de aprovação</h2>
-        <p class="hint">Exceções primeiro. Alerta pede confirmação; acima da alçada, você encaminha.</p>
+        <h2>Contas a pagar — fila de aprovação <button type="button" class="info-btn" aria-label="Mais informações" data-info="Exceções primeiro. Item com alerta exige confirmação reforçada; acima da sua alçada, você encaminha em vez de aprovar. Alertas: nota duplicada, conta bancária do fornecedor alterada, valor fora do padrão, three-way match (pedido × nota fiscal × recebimento) incompleto e DDA (débito direto autorizado) sem pedido correspondente.">i</button></h2>
         <div id="payables"></div>
       </section>
     </div>
@@ -68,7 +66,7 @@
     <div class="tab-panel" data-panel="receber" hidden>
       <div class="grid">
         <section class="card">
-          <h2>Contas a receber</h2>
+          <h2>Contas a receber <button type="button" class="info-btn" aria-label="Mais informações" data-info="Pix cobrança e boleto com COBV (cobrança com vencimento): multa, juros e desconto por antecipação são calculados automaticamente na leitura do QR Code ou do boleto, sem reemissão.">i</button></h2>
           <div id="receivables"></div>
           <form id="new-charge" class="charge-form">
             <h3>Nova cobrança Pix</h3>
@@ -80,14 +78,13 @@
           </form>
         </section>
         <section class="card">
-          <h2>Régua de cobrança — WhatsApp da empresa</h2>
+          <h2>Régua de cobrança — WhatsApp da empresa <button type="button" class="info-btn" aria-label="Mais informações" data-info="Sequência de mensagens de D-3 a D+30, com tom por perfil do devedor (preventivo, esqueceu, sem caixa, estrutural), 2ª via em um toque e opt-out com SAIR. Todo envio fica registrado na auditoria.">i</button></h2>
           <div id="collection"></div>
         </section>
       </div>
       <section class="card">
-        <h2>Agenda de recebíveis de cartão (<abbr title="Unidade de Recebíveis: pacote de recebíveis por CNPJ, bandeira, credenciadora e data">URs</abbr>)</h2>
+        <h2>Agenda de recebíveis de cartão (URs) <button type="button" class="info-btn" aria-label="Mais informações" data-info="UR (Unidade de Recebíveis) é o pacote de recebíveis por CNPJ, bandeira, credenciadora e data, registrado em registradora autorizada pelo Banco Central. Só a parcela livre, sem gravame (já comprometida como garantia de outro financiador), pode ser antecipada ou dada em garantia.">i</button></h2>
         <div id="agenda"></div>
-        <p class="hint">Registradas no Banco Central. Só a parcela livre (sem <abbr title="Parcela já comprometida como garantia de outro financiador">gravame</abbr>) pode ser antecipada.</p>
       </section>
     </div>
 
@@ -95,7 +92,7 @@
     <div class="tab-panel" data-panel="caixa" hidden>
       <section class="card">
         <div class="card-head">
-          <h2>Forecast de caixa — 13 semanas</h2>
+          <h2>Forecast de caixa — 13 semanas <button type="button" class="info-btn" aria-label="Mais informações" data-info="Projeção semanal de saldo a partir de contas a pagar aprovadas, recebíveis abertos e premissas de recorrência. O piso de segurança cobre folha, aluguel e impostos. A prescrição ordena as alavancas por custo em reais por real coberto; cheque especial sempre por último.">i</button></h2>
           <span>
             <label class="toggle"><input type="checkbox" id="stress-toggle" /> Cenário: clientes atrasam 15 dias</label>
             <label class="toggle"><input type="checkbox" id="anticipate-toggle" /> Antecipar recebíveis de cartão</label>
@@ -108,13 +105,13 @@
       </section>
 
       <section class="card">
-        <h2>Capital de giro</h2>
+        <h2>Capital de giro <button type="button" class="info-btn" aria-label="Mais informações" data-info="DSO é o prazo médio para receber; DPO, o prazo médio para pagar. Ciclo de conversão de caixa = receber + estoque − pagar. Cada dia a menos no recebimento libera caixa sem custo financeiro: régua de cobrança e Pix cobrança são produto de capital de giro, não só de cobrança.">i</button></h2>
         <div id="working-capital" class="kpis"></div>
         <p class="hint" id="wc-note"></p>
       </section>
 
       <section class="card">
-        <h2>Insights — com a conta aberta</h2>
+        <h2>Insights — com a conta aberta <button type="button" class="info-btn" aria-label="Mais informações" data-info="Cada insight mostra a conta por trás da recomendação: premissas, taxas e valores. Nada de caixa-preta.">i</button></h2>
         <div id="insights" class="insights"></div>
       </section>
     </div>
@@ -123,7 +120,7 @@
     <div class="tab-panel" data-panel="auditoria" hidden>
       <section class="card">
         <div class="card-head">
-          <h2>Trilha de auditoria</h2>
+          <h2>Trilha de auditoria <button type="button" class="info-btn" aria-label="Mais informações" data-info="Registro de cada ação com perfil, horário e valor. Exportável para o contador e para auditoria externa.">i</button></h2>
           <button id="export-audit">Exportar (.txt)</button>
         </div>
         <ul id="audit" class="audit"><li class="hint">Nenhuma ação ainda nesta sessão.</li></ul>
@@ -135,8 +132,8 @@
 
   <footer>Protótipo independente, dados fictícios, sem afiliação com a Clara.</footer>
 
-  <script src="src/finance.js?v=7"></script>
-  <script src="src/data.js?v=7"></script>
-  <script src="src/app.js?v=7"></script>
+  <script src="src/finance.js?v=8"></script>
+  <script src="src/data.js?v=8"></script>
+  <script src="src/app.js?v=8"></script>
 </body>
 </html>

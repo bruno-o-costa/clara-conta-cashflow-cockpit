@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conta PJ — Cashflow Cockpit (protótipo)</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <header class="topbar">
@@ -46,7 +46,7 @@
           <span class="tag status" id="risk-status-tag"></span>
         </div>
         <div id="risk-panel"></div>
-        <p class="hint">Análise de <abbr title="Prevenção à Lavagem de Dinheiro e verificação de identidade">PLD/KYC</abbr>: você vê o motivo, o prazo e o que falta. Folha e impostos seguem liberados.</p>
+        <p class="hint">Análise <abbr title="Prevenção à Lavagem de Dinheiro e verificação de identidade">PLD/KYC</abbr> com motivo, prazo e o que falta. Folha e impostos liberados.</p>
       </section>
 
       <section class="card">
@@ -59,7 +59,7 @@
     <div class="tab-panel" data-panel="pagar" hidden>
       <section class="card">
         <h2>Contas a pagar — fila de aprovação</h2>
-        <p class="hint">Exceções primeiro. Item com alerta exige confirmação reforçada; acima da sua alçada, você encaminha em vez de aprovar.</p>
+        <p class="hint">Exceções primeiro. Alerta pede confirmação; acima da alçada, você encaminha.</p>
         <div id="payables"></div>
       </section>
     </div>
@@ -87,7 +87,7 @@
       <section class="card">
         <h2>Agenda de recebíveis de cartão (<abbr title="Unidade de Recebíveis: pacote de recebíveis por CNPJ, bandeira, credenciadora e data">URs</abbr>)</h2>
         <div id="agenda"></div>
-        <p class="hint">Registradas em registradora autorizada pelo Banco Central. Só a parcela livre (sem <abbr title="Parcela já comprometida como garantia de outro financiador">gravame</abbr>) pode ser antecipada ou dada em garantia.</p>
+        <p class="hint">Registradas no Banco Central. Só a parcela livre (sem <abbr title="Parcela já comprometida como garantia de outro financiador">gravame</abbr>) pode ser antecipada.</p>
       </section>
     </div>
 
@@ -135,8 +135,8 @@
 
   <footer>Protótipo independente, dados fictícios, sem afiliação com a Clara.</footer>
 
-  <script src="src/finance.js?v=6"></script>
-  <script src="src/data.js?v=6"></script>
-  <script src="src/app.js?v=6"></script>
+  <script src="src/finance.js?v=7"></script>
+  <script src="src/data.js?v=7"></script>
+  <script src="src/app.js?v=7"></script>
 </body>
 </html>

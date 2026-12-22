@@ -580,21 +580,37 @@
     });
     el("prescription").querySelectorAll("[data-confirm-anticipation]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var gross = Number(btn.dataset.confirmAnticipation);
-        var ant = F.anticipation(gross, state.anticipationRate, 30);
-        state.anticipationExecuted = { gross: gross, discount: ant.discount, net: ant.net };
-        state.balance += ant.net;
-        state.receivables.forEach(function (r) {
-          if (r.type === "cartao" && r.status === "open") r.status = "anticipated";
-        });
-        scenario.anticipate = false;
-        el("anticipate-toggle").checked = false;
-        confirmAnticipation = false;
-        log("Antecipação executada: " + F.formatBRL(gross) + " brutos · desconto " + F.formatBRL(ant.discount) + " · " + F.formatBRL(ant.net) + " creditados hoje");
-        toast("Antecipação executada: " + F.formatBRL(ant.net) + " caíram hoje.");
-        render();
+        executeAnticipation(Number(btn.dataset.confirmAnticipation));
       });
     });
+  }
+
+  function executeAnticipation(gross) {
+    var freeTotal = F.agendaSummary(state.receivables).reduce(function (sum, u) { return sum + u.free; }, 0);
+    gross = Math.min(gross, freeTotal);
+    if (gross <= 0) return;
+    var ant = F.anticipation(gross, state.anticipationRate, 30);
+    state.receivables.forEach(function (r) {
+      if (r.type !== "cartao" || r.status !== "open") return;
+      var encumberedAbs = r.amount * (r.encumberedPct || 0);
+      var free = r.amount - encumberedAbs;
+      var share = freeTotal ? gross * (free / freeTotal) : 0;
+      r.amount = Math.round(r.amount - share);
+      r.encumberedPct = r.amount > 0 ? encumberedAbs / r.amount : 0;
+      if (r.amount <= encumberedAbs + 1) r.encumberedPct = 1;
+    });
+    var prev = state.anticipationExecuted || { gross: 0, discount: 0, net: 0 };
+    state.anticipationExecuted = {
+      gross: prev.gross + gross, discount: prev.discount + ant.discount, net: prev.net + ant.net,
+    };
+    state.balance += ant.net;
+    scenario.anticipate = false;
+    el("anticipate-toggle").checked = false;
+    confirmAnticipation = false;
+    log("Antecipação executada: " + F.formatBRL(gross) + " brutos da parcela livre · desconto " +
+      F.formatBRL(ant.discount) + " · " + F.formatBRL(ant.net) + " creditados hoje · restante segue no vencimento");
+    toast("Antecipação executada: " + F.formatBRL(ant.net) + " caíram hoje.");
+    render();
   }
 
   function renderPayables() {
@@ -798,23 +814,30 @@
 
   function renderAgenda() {
     var freeTotal = F.agendaSummary(state.receivables).reduce(function (sum, u) { return sum + u.free; }, 0);
-    var agendaAction = readOnly() || !freeTotal ? ""
-      : state.anticipationExecuted
-        ? '<p><span class="tag tier">antecipação executada: ' + F.formatBRL(state.anticipationExecuted.net) + " creditados</span></p>"
-        : '<p><button class="approve" data-agenda-anticipate="1">Antecipar parcela livre (' + F.formatBRL(freeTotal) + ")</button></p>";
+    var agendaAction = readOnly() || !freeTotal
+      ? (state.anticipationExecuted ? '<p><span class="tag tier">antecipação executada: ' + F.formatBRL(state.anticipationExecuted.net) + " creditados</span></p>" : "")
+      : '<div class="buffer-control"><label for="agenda-amount">Antecipar (R$)</label>' +
+        '<input id="agenda-amount" type="number" min="0" max="' + Math.round(freeTotal) + '" step="1000" value="' + Math.round(freeTotal) + '" />' +
+        '<span class="hint" id="agenda-preview"></span>' +
+        '<button class="approve" data-agenda-anticipate="1">Antecipar</button></div>' +
+        (state.anticipationExecuted ? '<p><span class="tag tier">já antecipado: ' + F.formatBRL(state.anticipationExecuted.net) + " creditados</span></p>" : "");
     el("agenda").innerHTML = agendaAction + F.agendaSummary(state.receivables).map(function (u) {
       return '<div class="row"><div><div class="main">' + u.unit + "</div>" +
         '<div class="meta">bruto ' + F.formatBRL(u.gross) + " · com gravame " + F.formatBRL(u.encumbered) +
         " · livre " + F.formatBRL(u.free) + "</div></div>" +
         '<div class="amount">' + F.formatBRL(u.free) + " livres</div></div>";
     }).join("");
+    var amountInput = el("agenda-amount");
+    function agendaPreview() {
+      var gross = Math.min(Math.max(0, Number(amountInput.value) || 0), freeTotal);
+      var ant = F.anticipation(gross, state.anticipationRate, 30);
+      el("agenda-preview").textContent = "de " + F.formatBRL(freeTotal) + " livres · desconto " +
+        F.formatBRL(ant.discount) + " · caem hoje " + F.formatBRL(ant.net);
+    }
+    if (amountInput) { amountInput.addEventListener("input", agendaPreview); agendaPreview(); }
     el("agenda").querySelectorAll("[data-agenda-anticipate]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        switchTab("caixa");
-        confirmAnticipation = true;
-        render();
-        var t = el("prescription");
-        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+        executeAnticipation(Number(el("agenda-amount").value) || 0);
       });
     });
   }

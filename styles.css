@@ -312,3 +312,6 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
   .table-row .actions { margin-top: 0; flex-wrap: wrap; }
   .table-row .confirm-box { grid-column: 1 / -1; }
 }
+@media (min-width: 861px) {
+  .table-row .cell-actions:has(.confirm-box) { grid-column: 1 / -1; }
+}

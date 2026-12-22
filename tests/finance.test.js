@@ -188,3 +188,24 @@ test("risk status separates available from under-review and counts documents", (
   assert.ok(rs.partialRelease.includes("folha de pagamento"));
   assert.ok(rs.pctUnderReview > 0.2 && rs.pctUnderReview < 0.3);
 });
+
+test("role authority: analyst forwards, treasury caps, CFO approves, accountant read-only", () => {
+  assert.equal(F.canApprove("analista", 3000, state.policy).allowed, true);
+  assert.equal(F.canApprove("analista", 30000, state.policy).allowed, false);
+  assert.equal(F.canApprove("tesouraria", 30000, state.policy).allowed, true);
+  assert.equal(F.canApprove("tesouraria", 90000, state.policy).allowed, false);
+  assert.equal(F.canApprove("cfo", 900000, state.policy).allowed, true);
+  assert.equal(F.canApprove("contador", 100, state.policy).allowed, false);
+});
+
+test("one state: delay and anticipation move forecast and prescription together", () => {
+  const base = F.prescriptiveForecast(state, 13, {});
+  const delayed = F.prescriptiveForecast(state, 13, { delayDays: 15 });
+  const both = F.prescriptiveForecast(state, 13, { delayDays: 15, anticipate: true });
+  assert.ok(delayed.minBalance < base.minBalance);
+  assert.ok(both.minBalance > delayed.minBalance, "anticipation lifts the tight week in the same scenario");
+  const chart = F.forecast(state.balance, state.receivables, state.payables, 13, {
+    delayDays: 15, anticipate: true, anticipationRate: state.anticipationRate,
+  });
+  assert.equal(Math.round(Math.min(...chart.map((w) => w.closingBalance))), Math.round(both.minBalance));
+});

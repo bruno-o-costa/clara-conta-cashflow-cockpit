@@ -102,3 +102,15 @@ Three findings changed the prototype:
    collection cadence, and risk-review transparency. Each is a pure,
    tested function (`prescriptiveForecast`, `collectionPlan`,
    `riskStatus`) — 21 tests now.
+
+
+## v4 — UX review before more features (Dec 21, 2026)
+
+A UX audit of the live prototype found the worst possible defect for a
+financial product: numbers contradicting each other across scenario
+toggles. Also: one-click approval of flagged payments, feedback only in
+the audit trail at page bottom, one long page with nine sections.
+Fixes shipped: role switcher with real authority rules, tabs, decision
+queue per role, single scenario state, risk-proportional confirmation
+with undo, toast feedback, floor line on the chart, pitch moved from
+the UI to the README. 23 tests.

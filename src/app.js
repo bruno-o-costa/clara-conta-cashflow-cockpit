@@ -1,23 +1,24 @@
-// UI layer. All money math lives in src/finance.js (unit-tested);
-// this file only renders state and wires user actions back into it.
+// UI layer (v4). All money math lives in src/finance.js (unit-tested);
+// this file renders state, enforces role authority (alçada), keeps one
+// scenario state across chart/KPI/prescription, and gives feedback at
+// the point of action (toast + undo), with the audit trail as record.
 
 (function () {
   "use strict";
   var F = window.Finance;
   var state = window.SampleData;
-  var anticipate = false;
-  var stress = false;
+  var role = "cfo";
+  var scenario = { anticipate: false, delayDays: 0 };
+  var confirmId = null;
 
-  var typeLabels = {
-    "pix-cobranca": "Pix cobrança",
-    boleto: "Boleto",
-    cartao: "Recebível de cartão",
+  var roleLabels = {
+    cfo: "CFO / Dono — decide e aprova qualquer valor",
+    tesouraria: "Tesouraria — dono do caixa, aprova até " + F.formatBRL(state.policy.managerUpTo),
+    analista: "Analista — opera as filas, aprova até " + F.formatBRL(state.policy.autoApproveUpTo),
+    contador: "Contador externo — somente leitura e exportação",
   };
-  var tierLabels = {
-    auto: "aprovação automática",
-    manager: "aprova gerente",
-    director: "aprova diretor",
-  };
+  var typeLabels = { "pix-cobranca": "Pix cobrança", boleto: "Boleto", cartao: "Recebível de cartão" };
+  var tierLabels = { auto: "alçada do analista", manager: "alçada da tesouraria", director: "alçada do CFO" };
   var riskLabels = {
     "duplicate-invoice": "possível duplicidade",
     "bank-account-changed": "conta do fornecedor alterada",
@@ -26,63 +27,61 @@
 
   function el(id) { return document.getElementById(id); }
   function sum(items) { return items.reduce(function (s, i) { return s + i.amount; }, 0); }
+  function readOnly() { return role === "contador"; }
+  function scenarioName() {
+    var parts = [];
+    if (scenario.delayDays) parts.push("clientes atrasam " + scenario.delayDays + " dias");
+    if (scenario.anticipate) parts.push("com antecipação de cartão");
+    return parts.length ? "Cenário: " + parts.join(" + ") : "Cenário base";
+  }
 
   function log(action) {
     var time = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    state.auditLog.unshift(time + " — " + action);
+    state.auditLog.unshift(time + " — [" + role + "] " + action);
+  }
+
+  var toastTimer = null;
+  function toast(message, undo) {
+    var box = el("toast");
+    box.innerHTML = "<span>" + message + "</span>" +
+      (undo ? ' <button id="toast-undo">Desfazer</button>' : "");
+    box.hidden = false;
+    if (undo) {
+      el("toast-undo").addEventListener("click", function () {
+        undo();
+        box.hidden = true;
+        render();
+      });
+    }
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { box.hidden = true; }, 6000);
+  }
+
+  function forecastWeeks() {
+    return F.forecast(state.balance, state.receivables, state.payables, 13, {
+      anticipate: scenario.anticipate,
+      delayDays: scenario.delayDays,
+      anticipationRate: state.anticipationRate,
+    });
   }
 
   function renderKpis() {
-    var openReceivables = state.receivables.filter(function (r) { return r.status === "open"; });
+    var open = state.receivables.filter(function (r) { return r.status === "open"; });
     var pending = state.payables.filter(function (p) { return p.status === "pending"; });
     var approved = state.payables.filter(function (p) { return p.status === "approved"; });
-    var weeks = F.forecast(state.balance, state.receivables, state.payables, 13, {
-      anticipate: anticipate,
-      anticipationRate: state.anticipationRate,
-    });
+    var weeks = forecastWeeks();
     var lowest = weeks.reduce(function (m, w) { return w.closingBalance < m.closingBalance ? w : m; }, weeks[0]);
-
+    var rs = F.riskStatus(state);
     el("kpis").innerHTML = [
-      ["Saldo em conta", F.formatBRL(state.balance), "Limite Pix por usuário: " + F.formatBRL(state.pixLimitPerUser)],
-      ["A receber (aberto)", F.formatBRL(sum(openReceivables)), openReceivables.length + " títulos · Pix, boleto e cartão"],
+      ["Saldo livre", F.formatBRL(rs.available), F.formatBRL(rs.underReview) + " em análise de segurança"],
+      ["A receber (aberto)", F.formatBRL(sum(open)), open.length + " títulos · Pix, boleto e cartão"],
       ["A pagar (aprovado + pendente)", F.formatBRL(sum(approved) + sum(pending)), pending.length + " aguardando aprovação"],
-      ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + (anticipate ? " · com antecipação" : " · sem antecipação")],
+      ["Pior saldo em 13 semanas", F.formatBRL(lowest.closingBalance), "Semana " + lowest.week + " · " + scenarioName().toLowerCase()],
     ].map(function (k) {
       return '<div class="kpi"><div class="label">' + k[0] + '</div><div class="value">' + k[1] +
         '</div><div class="note">' + k[2] + "</div></div>";
     }).join("");
   }
-
-  function renderForecast() {
-    var weeks = F.forecast(state.balance, state.receivables, state.payables, 13, {
-      anticipate: anticipate,
-      anticipationRate: state.anticipationRate,
-    });
-    var max = Math.max.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([state.balance]));
-    var width = 1040, height = 210, pad = 34;
-    var stepX = (width - pad * 2) / (weeks.length - 1);
-    var points = weeks.map(function (w, i) {
-      var x = pad + i * stepX;
-      var y = height - 28 - (Math.max(w.closingBalance, 0) / max) * (height - 60);
-      return { x: x, y: y, w: w };
-    });
-    var path = points.map(function (p, i) { return (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ");
-    var dots = points.map(function (p) {
-      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="4" fill="#0a7c66">' +
-        "<title>Semana " + p.w.week + ": " + F.formatBRL(p.w.closingBalance) + "</title></circle>" +
-        '<text x="' + p.x + '" y="' + (height - 8) + '" text-anchor="middle" font-size="11" fill="#5b6b82">S' + p.w.week + "</text>";
-    }).join("");
-    el("forecast-chart").innerHTML =
-      '<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" aria-label="Forecast de saldo semanal">' +
-      '<path d="' + path + '" fill="none" stroke="#0a7c66" stroke-width="2.5"/>' + dots + "</svg>";
-
-    var cardTotal = sum(state.receivables.filter(function (r) { return r.type === "cartao" && r.status === "open"; }));
-    el("forecast-note").textContent = anticipate
-      ? "Antecipando " + F.formatBRL(cardTotal) + " de recebíveis de cartão a " +
-        (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m.: o caixa sobe hoje e o custo aparece no desconto."
-      : "Ligue a antecipação para ver o efeito de trazer os recebíveis de cartão para hoje.";
-  }
-
 
   function renderRisk() {
     var rs = F.riskStatus(state);
@@ -90,31 +89,123 @@
     var pct = Math.round(rs.pctUnderReview * 100);
     var docs = rs.documents.map(function (d, i) {
       var action = d.status === "pendente"
-        ? '<button data-doc="' + i + '">Enviar documento</button>'
+        ? (readOnly() ? '<span class="tag risk">pendente</span>' : '<button data-doc="' + i + '">Enviar documento</button>')
         : '<span class="tag tier">' + d.status + "</span>";
       return '<div class="doc-row"><span>' + d.name + "</span>" + action + "</div>";
     }).join("");
     el("risk-panel").innerHTML =
       '<div class="row"><div><div class="main">' + F.formatBRL(rs.underReview) + " em análise (" + pct + '% do saldo)</div>' +
-      '<div class="meta">Motivo: ' + rs.reasonCategory + " · disponível agora: " + F.formatBRL(rs.available) +
-      " · liberação parcial protegida: " + rs.partialRelease.join(" e ") + " · " + rs.humanSla + "</div></div>" +
+      '<div class="meta">Motivo: ' + rs.reasonCategory + " · liberação parcial protegida: " +
+      rs.partialRelease.join(" e ") + " · " + rs.humanSla + "</div></div>" +
       '<div class="amount">' + F.formatBRL(rs.available) + " livres</div></div>" +
       '<div class="risk-bar"><div style="width:' + pct + '%"></div></div>' +
-      '<div class="meta" style="font-size:12px;color:var(--muted)">' + rs.pendingDocuments + " documento(s) faltando para concluir a análise:</div>" + docs;
+      '<div class="meta" style="font-size:12px;color:var(--muted)">' + rs.pendingDocuments + " documento(s) faltando:</div>" + docs;
     el("risk-panel").querySelectorAll("[data-doc]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         var doc = state.riskReview.documents[Number(btn.dataset.doc)];
         doc.status = "enviado";
-        log("Documento enviado para análise de risco: " + doc.name);
+        log("Documento enviado para análise de segurança: " + doc.name);
+        toast("Documento enviado: " + doc.name);
         render();
       });
     });
   }
 
+  function renderQueue() {
+    el("queue-role-note").textContent = "· " + roleLabels[role];
+    var items = [];
+    var pf = F.prescriptiveForecast(state, 13, scenario);
+    if (pf.gap > 0) {
+      items.push({
+        title: "Caixa fura o piso na semana " + pf.tightWeek + " — buraco de " + F.formatBRL(pf.gap),
+        meta: "Alavanca mais barata: " + pf.levers[0].title.toLowerCase() + " (custo " +
+          (pf.levers[0].cost > 0 ? F.formatBRL(pf.levers[0].cost) : "R$ 0") + "). Detalhe na aba Caixa.",
+        tab: "caixa", cta: "Ver prescrição",
+      });
+    }
+    state.payables.filter(function (p) { return p.status === "pending"; }).forEach(function (p) {
+      var risks = F.payableRisks(p, state.payables);
+      var auth = F.canApprove(role, p.amount, state.policy);
+      if (risks.length || auth.allowed) {
+        items.push({
+          title: (risks.length ? "⚠ " : "") + "Aprovar " + p.supplier + " · " + F.formatBRL(p.amount),
+          meta: p.invoice + " · vence em " + p.dueInDays + " dias" +
+            (risks.length ? " · " + risks.map(function (r) { return riskLabels[r]; }).join(", ") : "") +
+            " · " + auth.reason,
+          tab: "pagar", cta: "Abrir fila",
+        });
+      }
+    });
+    var rs = F.riskStatus(state);
+    if (rs.pendingDocuments > 0 && !readOnly()) {
+      items.push({
+        title: rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + " em análise",
+        meta: "Prazo da análise: " + rs.deadlineHours + "h · " + rs.humanSla,
+        tab: "inicio", cta: "Enviar acima",
+      });
+    }
+    var overdue = state.receivables.filter(function (r) {
+      return r.status === "open" && r.type !== "cartao" && r.dueInDays < 0 && !r.cadenceSent;
+    });
+    if (overdue.length && !readOnly()) {
+      items.push({
+        title: overdue.length + " título(s) vencido(s) aguardando régua — " + F.formatBRL(sum(overdue)),
+        meta: overdue.map(function (r) { return r.payer; }).join(", "),
+        tab: "receber", cta: "Cobrar",
+      });
+    }
+    if (readOnly()) {
+      items = [{
+        title: "Visão de leitura do contador",
+        meta: "Trilha de auditoria completa e exportável na aba Auditoria. Nenhuma ação operacional neste perfil.",
+        tab: "auditoria", cta: "Abrir auditoria",
+      }];
+    }
+    el("decision-queue").innerHTML = items.length ? items.map(function (i) {
+      return '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
+        '</div></div><button data-goto="' + i.tab + '">' + i.cta + "</button></div>";
+    }).join("") : '<p class="hint">Nada esperando você agora.</p>';
+    el("decision-queue").querySelectorAll("[data-goto]").forEach(function (btn) {
+      btn.addEventListener("click", function () { switchTab(btn.dataset.goto); });
+    });
+  }
+
+  function renderForecast() {
+    var weeks = forecastWeeks();
+    var max = Math.max.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([state.balance, state.safetyBuffer]));
+    var min = Math.min.apply(null, weeks.map(function (w) { return w.closingBalance; }).concat([0]));
+    var width = 1040, height = 230, pad = 44;
+    var stepX = (width - pad * 2) / (weeks.length - 1);
+    function y(v) { return height - 30 - ((v - min) / (max - min || 1)) * (height - 64); }
+    var points = weeks.map(function (w, i) { return { x: pad + i * stepX, y: y(w.closingBalance), w: w }; });
+    var path = points.map(function (p, i) { return (i === 0 ? "M" : "L") + p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ");
+    var lowest = weeks.reduce(function (m, w) { return w.closingBalance < m.closingBalance ? w : m; }, weeks[0]);
+    var dots = points.map(function (p) {
+      var isLow = p.w.week === lowest.week;
+      return '<circle cx="' + p.x + '" cy="' + p.y + '" r="' + (isLow ? 6 : 4) + '" fill="' + (isLow ? "#b3261e" : "#0a7c66") + '">' +
+        "<title>Semana " + p.w.week + ": " + F.formatBRL(p.w.closingBalance) + "</title></circle>" +
+        (isLow ? '<text x="' + p.x + '" y="' + (p.y - 12) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#b3261e">' +
+          F.formatBRL(p.w.closingBalance) + " · S" + p.w.week + "</text>" : "") +
+        '<text x="' + p.x + '" y="' + (height - 8) + '" text-anchor="middle" font-size="11" fill="#5b6b82">S' + p.w.week + "</text>";
+    }).join("");
+    var floorY = y(state.safetyBuffer);
+    el("forecast-chart").innerHTML =
+      '<svg viewBox="0 0 ' + width + " " + height + '" width="100%" role="img" aria-label="Forecast de saldo semanal, pior saldo ' +
+      F.formatBRL(lowest.closingBalance) + " na semana " + lowest.week + '">' +
+      '<line x1="' + pad + '" x2="' + (width - pad) + '" y1="' + floorY + '" y2="' + floorY + '" stroke="#b3261e" stroke-dasharray="6 5" stroke-width="1.5"/>' +
+      '<text x="' + (width - pad) + '" y="' + (floorY - 6) + '" text-anchor="end" font-size="12" fill="#b3261e">piso de segurança ' +
+      F.formatBRL(state.safetyBuffer) + "</text>" +
+      '<path d="' + path + '" fill="none" stroke="#0a7c66" stroke-width="2.5"/>' + dots + "</svg>";
+    el("scenario-label").textContent = scenarioName() + " — gráfico, indicadores e prescrição usam o mesmo cenário.";
+    el("forecast-note").textContent = scenario.anticipate
+      ? "Antecipando recebíveis de cartão a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m.: o caixa sobe hoje e o custo aparece no desconto."
+      : "Ligue a antecipação para ver o efeito de trazer os recebíveis de cartão para hoje.";
+  }
+
   function renderPrescription() {
-    var pf = F.prescriptiveForecast(state, 13, { delayDays: stress ? 15 : 0 });
+    var pf = F.prescriptiveForecast(state, 13, scenario);
     if (pf.gap <= 0) {
-      el("prescription").innerHTML = '<p class="hint">Caixa acima do piso de segurança (' + F.formatBRL(pf.buffer) + ") em todas as 13 semanas. Nenhuma alavanca necessária.</p>";
+      el("prescription").innerHTML = '<p class="hint">Neste cenário o caixa fica acima do piso de ' + F.formatBRL(pf.buffer) + " nas 13 semanas. Nenhuma alavanca necessária.</p>";
       return;
     }
     var levers = pf.levers.map(function (l, i) {
@@ -124,44 +215,92 @@
     }).join("");
     el("prescription").innerHTML =
       '<h3 style="margin:16px 0 4px;font-size:14px">Prescrição: fechar o buraco de ' + F.formatBRL(pf.gap) +
-      " da semana " + pf.tightWeek + " (saldo " + F.formatBRL(pf.minBalance) + " vs. piso de " + F.formatBRL(pf.buffer) + ")</h3>" +
+      " da semana " + pf.tightWeek + " (" + scenarioName().toLowerCase() + ")</h3>" +
       '<p class="hint">Alavancas ordenadas por custo em reais por real coberto. Cheque especial por último, sempre.</p>' + levers;
   }
 
   function renderPayables() {
-    var visible = state.payables.filter(function (p) { return p.status === "pending" || p.status === "approved"; });
+    var visible = state.payables.filter(function (p) { return p.status === "pending" || p.status === "approved"; })
+      .sort(function (a, b) {
+        var ra = F.payableRisks(a, state.payables).length, rb = F.payableRisks(b, state.payables).length;
+        return rb - ra || a.dueInDays - b.dueInDays;
+      });
     el("payables").innerHTML = visible.map(function (p) {
       var risks = F.payableRisks(p, state.payables);
       var tier = F.approvalTier(p.amount, state.policy);
+      var auth = F.canApprove(role, p.amount, state.policy);
       var tags = risks.map(function (r) { return '<span class="tag risk">' + riskLabels[r] + "</span>"; }).join("");
-      var actions = p.status === "pending"
-        ? '<div class="actions"><button class="approve" data-approve="' + p.id + '">Aprovar</button>' +
-          '<button data-reject="' + p.id + '">Rejeitar</button></div>'
-        : '<span class="tag status">aprovado</span>';
-      var matchNote = p.match ? " · match pedido×NF×recebimento: " + p.match : "";
-      var ddaNote = p.dda ? " · boleto no DDA" : "";
+      var actions = "";
+      if (p.status === "approved") {
+        actions = '<span class="tag tier">aprovado</span>';
+      } else if (readOnly()) {
+        actions = '<span class="tag status">aguardando aprovação</span>';
+      } else if (confirmId === p.id) {
+        actions = '<div class="confirm-box">⚠ ' + risks.map(function (r) { return riskLabels[r]; }).join(", ") +
+          ". Aprovar mesmo assim registra sua decisão na auditoria." +
+          '<div class="actions"><button class="approve" data-confirm="' + p.id + '">Confirmar aprovação</button>' +
+          '<button data-cancel="1">Cancelar</button></div></div>';
+      } else if (!auth.allowed) {
+        actions = '<div class="actions"><button data-forward="' + p.id + '">Encaminhar para aprovação</button></div>' +
+          '<div class="meta">' + auth.reason + "</div>";
+      } else {
+        actions = '<div class="actions"><button class="approve" data-approve="' + p.id + '" aria-label="Aprovar ' +
+          p.supplier + " " + F.formatBRL(p.amount) + '">Aprovar</button>' +
+          '<button data-reject="' + p.id + '">Rejeitar</button></div>';
+      }
+      var matchNote = p.match ? " · conferência pedido×nota×recebimento: " + p.match : "";
+      var ddaNote = p.dda ? " · boleto no DDA (débito direto autorizado)" : "";
       var rsNote = p.riscoSacado ? " · risco sacado disponível ao fornecedor" : "";
+      var fwdNote = p.forwarded ? " · encaminhado para aprovação" : "";
       return '<div class="row"><div><div class="main">' + p.supplier + tags + "</div>" +
         '<div class="meta">' + p.invoice + " · " + p.method + " · vence em " + p.dueInDays + " dias" +
-        matchNote + ddaNote + rsNote + " · " +
+        matchNote + ddaNote + rsNote + fwdNote + " · " +
         '<span class="tag tier">' + tierLabels[tier] + "</span></div>" + actions + "</div>" +
         '<div class="amount">' + F.formatBRL(p.amount) + "</div></div>";
     }).join("") || '<p class="hint">Nada aguardando aprovação.</p>';
 
     el("payables").querySelectorAll("[data-approve]").forEach(function (btn) {
-      btn.addEventListener("click", function () { decide(btn.dataset.approve, "approved"); });
+      btn.addEventListener("click", function () {
+        var p = state.payables.find(function (x) { return x.id === btn.dataset.approve; });
+        if (F.payableRisks(p, state.payables).length) { confirmId = p.id; render(); }
+        else decide(p, "approved");
+      });
+    });
+    el("payables").querySelectorAll("[data-confirm]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var p = state.payables.find(function (x) { return x.id === btn.dataset.confirm; });
+        confirmId = null;
+        decide(p, "approved", true);
+      });
+    });
+    el("payables").querySelectorAll("[data-cancel]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmId = null; render(); });
     });
     el("payables").querySelectorAll("[data-reject]").forEach(function (btn) {
-      btn.addEventListener("click", function () { decide(btn.dataset.reject, "rejected"); });
+      btn.addEventListener("click", function () {
+        decide(state.payables.find(function (x) { return x.id === btn.dataset.reject; }), "rejected");
+      });
+    });
+    el("payables").querySelectorAll("[data-forward]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var p = state.payables.find(function (x) { return x.id === btn.dataset.forward; });
+        p.forwarded = true;
+        log("Pagamento encaminhado para aprovação: " + p.supplier + " · " + F.formatBRL(p.amount));
+        toast("Encaminhado: " + p.supplier + " · " + F.formatBRL(p.amount));
+        render();
+      });
     });
   }
 
-  function decide(id, status) {
-    var p = state.payables.find(function (x) { return x.id === id; });
-    if (!p) return;
+  function decide(p, status, withRisk) {
+    var previous = p.status;
     p.status = status;
-    log((status === "approved" ? "Pagamento aprovado" : "Pagamento rejeitado") + ": " +
-      p.supplier + " · " + p.invoice + " · " + F.formatBRL(p.amount));
+    log((status === "approved" ? "Pagamento aprovado" : "Pagamento rejeitado") +
+      (withRisk ? " (com alerta confirmado)" : "") + ": " + p.supplier + " · " + p.invoice + " · " + F.formatBRL(p.amount));
+    toast((status === "approved" ? "Aprovado" : "Rejeitado") + ": " + p.supplier + " · " + F.formatBRL(p.amount), function () {
+      p.status = previous;
+      log("Decisão desfeita: " + p.supplier + " · " + p.invoice);
+    });
     render();
   }
 
@@ -173,16 +312,18 @@
         var ant = F.anticipation(r.amount, state.anticipationRate, r.dueInDays);
         extra = " · antecipar hoje libera " + F.formatBRL(ant.net) + " (custo " + F.formatBRL(ant.discount) + ")";
       }
-      var dueNote = r.dueInDays >= 0 ? "vence em " + r.dueInDays + " dias" : "vencido há " + Math.abs(r.dueInDays) + " dias";
+      var overdue = r.dueInDays < 0;
+      var dueNote = overdue
+        ? '<span class="overdue">vencido há ' + Math.abs(r.dueInDays) + " dias</span>"
+        : "vence em " + r.dueInDays + " dias";
       var cobvNote = "";
       if (r.finePct) {
         var today = F.cobvAmount(r, 0);
         cobvNote = " · pagando hoje: " + F.formatBRL(today.total) +
           (today.daysLate ? " (multa " + F.formatBRL(today.fine) + " + juros " + F.formatBRL(today.interest) + ")" : "");
       }
-      var txidNote = r.txid ? " · txid " + r.txid : "";
       return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
-        '<div class="meta">' + typeLabels[r.type] + " · " + dueNote + txidNote + cobvNote + extra + "</div></div>" +
+        '<div class="meta">' + typeLabels[r.type] + " · " + dueNote + cobvNote + extra + "</div></div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
   }
@@ -190,17 +331,17 @@
   function renderWorkingCapital() {
     var wc = F.workingCapital(state);
     el("working-capital").innerHTML = [
-      ["DSO — dias para receber", Math.round(wc.dso) + " dias", "Recebíveis abertos ÷ receita mensal"],
+      ["Prazo para receber (DSO)", Math.round(wc.dso) + " dias", "Recebíveis abertos ÷ receita mensal"],
       ["Estoque", wc.inventoryDays + " dias", "Premissa da operação"],
-      ["DPO — dias para pagar", Math.round(wc.dpo) + " dias", "Payables abertos ÷ custos mensais"],
-      ["Ciclo de conversão de caixa", Math.round(wc.cashConversionCycle) + " dias", "DSO + estoque − DPO"],
+      ["Prazo para pagar (DPO)", Math.round(wc.dpo) + " dias", "Contas a pagar abertas ÷ custos mensais"],
+      ["Ciclo de conversão de caixa", Math.round(wc.cashConversionCycle) + " dias", "Receber + estoque − pagar"],
     ].map(function (k) {
       return '<div class="kpi"><div class="label">' + k[0] + '</div><div class="value">' + k[1] +
         '</div><div class="note">' + k[2] + "</div></div>";
     }).join("");
     el("wc-note").textContent =
-      "Cada dia de DSO a menos libera cerca de " + F.formatBRL(wc.cashPerDayOfDso) +
-      " de caixa — é por isso que régua de cobrança e Pix cobrança são produto de capital de giro, não só de cobrança.";
+      "Cada dia a menos no prazo de recebimento libera cerca de " + F.formatBRL(wc.cashPerDayOfDso) +
+      " de caixa — régua de cobrança e Pix cobrança são produto de capital de giro, não só de cobrança.";
   }
 
   function renderAgenda() {
@@ -208,7 +349,7 @@
       return '<div class="row"><div><div class="main">' + u.unit + "</div>" +
         '<div class="meta">bruto ' + F.formatBRL(u.gross) + " · com gravame " + F.formatBRL(u.encumbered) +
         " · livre " + F.formatBRL(u.free) + "</div></div>" +
-        '<div class="amount">' + F.formatBRL(u.free) + "</div></div>";
+        '<div class="amount">' + F.formatBRL(u.free) + " livres</div></div>";
     }).join("");
   }
 
@@ -224,17 +365,23 @@
       .sort(function (a, b) { return a.dueInDays - b.dueInDays; });
     el("collection").innerHTML = open.map(function (r) {
       var plan = F.collectionPlan(r);
-      var dueNote = r.dueInDays >= 0 ? "vence em " + r.dueInDays + "d" : "vencido há " + Math.abs(r.dueInDays) + "d";
+      var dueNote = r.dueInDays >= 0 ? "vence em " + r.dueInDays + "d" : '<span class="overdue">vencido há ' + Math.abs(r.dueInDays) + "d</span>";
       var steps = plan.steps.map(function (step) {
         return "<li><b>" + step.when + "</b> · " + step.channel + " — " + step.message + "</li>";
       }).join("");
-      var sent = r.cadenceSent ? '<span class="tag tier">lembrete enviado e registrado</span>' : "";
-      return '<div class="row"><div><div class="main">' + r.payer + sent + "</div>" +
+      var tooEarly = r.dueInDays > 3;
+      var action = readOnly() ? "" : r.cadenceSent
+        ? '<span class="tag tier">enviado e registrado</span>'
+        : tooEarly
+          ? '<span class="tag status">régua começa 3 dias antes do vencimento</span>'
+          : '<div class="actions"><button class="approve" data-cadence="' + r.id + '" aria-label="Enviar próximo passo da régua para ' +
+            r.payer + '">Enviar próximo passo (' + plan.nextStep.when + ")</button></div>";
+      return '<div class="row"><div><div class="main">' + r.payer + "</div>" +
         '<div class="meta">' + dueNote + " · perfil: " + profileLabels[plan.profile] +
         " · próximo passo " + plan.nextStep.when + " (" + plan.nextStep.channel + ")" +
         " · valor hoje " + F.formatBRL(plan.amountDueToday) + "</div>" +
         '<details class="plan"><summary>Ver mensagens da régua</summary><ol>' + steps + "</ol></details>" +
-        '<div class="actions"><button class="approve" data-cadence="' + r.id + '">Enviar próximo lembrete</button></div></div>' +
+        action + "</div>" +
         '<div class="amount">' + F.formatBRL(r.amount) + "</div></div>";
     }).join("");
     el("collection").querySelectorAll("[data-cadence]").forEach(function (btn) {
@@ -243,6 +390,7 @@
         var plan = F.collectionPlan(r);
         r.cadenceSent = true;
         log("Régua de cobrança " + plan.nextStep.when + " enviada via " + plan.nextStep.channel + ": " + r.payer + " · " + F.formatBRL(plan.amountDueToday));
+        toast("Régua enviada: " + r.payer + " (" + plan.nextStep.when + ")");
         render();
       });
     });
@@ -255,14 +403,28 @@
   }
 
   function renderAudit() {
-    if (!state.auditLog.length) return;
+    if (!state.auditLog.length) {
+      el("audit").innerHTML = '<li class="hint">Nenhuma ação ainda nesta sessão.</li>';
+      return;
+    }
     el("audit").innerHTML = state.auditLog.map(function (entry) { return "<li>" + entry + "</li>"; }).join("");
   }
 
+  function switchTab(name) {
+    document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.tab === name);
+      btn.setAttribute("aria-selected", btn.dataset.tab === name ? "true" : "false");
+    });
+    document.querySelectorAll("[data-panel]").forEach(function (panel) {
+      panel.hidden = panel.dataset.panel !== name;
+    });
+  }
+
   function render() {
-    el("company-name").textContent = state.company + " · conta PJ, payables e receivables num lugar só";
+    el("company-name").textContent = state.company + " · " + roleLabels[role];
     renderKpis();
     renderRisk();
+    renderQueue();
     renderForecast();
     renderPrescription();
     renderWorkingCapital();
@@ -274,20 +436,41 @@
     renderAudit();
   }
 
+  document.querySelectorAll(".tabs [data-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function () { switchTab(btn.dataset.tab); });
+  });
+
+  el("role-select").addEventListener("change", function (event) {
+    role = event.target.value;
+    confirmId = null;
+    log("Perfil alterado para " + role);
+    toast("Agora você está vendo como: " + roleLabels[role]);
+    switchTab("inicio");
+    render();
+  });
+
   el("anticipate-toggle").addEventListener("change", function (event) {
-    anticipate = event.target.checked;
-    log(anticipate ? "Simulação de antecipação ligada" : "Simulação de antecipação desligada");
+    scenario.anticipate = event.target.checked;
+    log("Cenário: antecipação " + (scenario.anticipate ? "ligada" : "desligada"));
     render();
   });
-
   el("stress-toggle").addEventListener("change", function (event) {
-    stress = event.target.checked;
-    log(stress ? "Cenário de estresse ligado: clientes atrasam 15 dias" : "Cenário de estresse desligado");
+    scenario.delayDays = event.target.checked ? 15 : 0;
+    log("Cenário: atraso de clientes " + (scenario.delayDays ? "de 15 dias ligado" : "desligado"));
     render();
   });
 
+  el("new-charge").addEventListener("input", function (event) {
+    var form = new FormData(event.currentTarget);
+    var amount = Number(form.get("amount")), days = Number(form.get("dueInDays"));
+    el("charge-preview").textContent = amount > 0
+      ? "Prévia: cobrança Pix de " + F.formatBRL(amount) + " vencendo em " + (days || 0) +
+        " dias, com multa de 2% e juros de 1% a.m. calculados na leitura do QR Code."
+      : "";
+  });
   el("new-charge").addEventListener("submit", function (event) {
     event.preventDefault();
+    if (readOnly()) { toast("Perfil somente leitura: emissão desabilitada."); return; }
     var form = new FormData(event.target);
     var charge = {
       id: "r" + Date.now(),
@@ -296,12 +479,24 @@
       amount: Number(form.get("amount")),
       dueInDays: Number(form.get("dueInDays")),
       status: "open",
+      finePct: 0.02,
+      lateInterestMonthly: 0.01,
     };
     state.receivables.push(charge);
-    log("Cobrança Pix emitida: " + charge.payer + " · " + F.formatBRL(charge.amount) +
-      " · vence em " + charge.dueInDays + " dias");
+    log("Cobrança Pix emitida: " + charge.payer + " · " + F.formatBRL(charge.amount) + " · vence em " + charge.dueInDays + " dias");
+    toast("Cobrança emitida: " + charge.payer + " · " + F.formatBRL(charge.amount));
     event.target.reset();
+    el("charge-preview").textContent = "";
     render();
+  });
+
+  el("export-audit").addEventListener("click", function () {
+    var blob = new Blob([state.auditLog.join("\n") || "Sem ações nesta sessão."], { type: "text/plain" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "trilha-de-auditoria.txt";
+    a.click();
+    URL.revokeObjectURL(a.href);
   });
 
   render();

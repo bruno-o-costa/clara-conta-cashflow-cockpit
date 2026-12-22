@@ -46,6 +46,29 @@ decisions that change it:
   especial, the week cash gets tight. An AI layer the finance team cannot
   audit is an AI layer they switch off.
 
+## Who it is for — UX decisions (v4)
+
+The interface carries no pitch; this section does. Discovery showed the
+#1 complaint against PJ accounts is silent blocking, and that free
+account + unlimited Pix is a commodity. The product therefore optimizes
+for decision, not data display, across four roles — switchable in the
+header ("Ver como"), because authority (alçada) is a product rule, not
+a label:
+
+- **CFO / owner** — decides: free vs. under-review balance, tight week,
+  prescription, approvals waiting on them.
+- **Treasury** — owns cash: consistent scenarios (one state drives
+  chart, KPIs and prescription), levers priced in BRL, card agenda.
+- **Analyst** — operates queues: exceptions first, risk-proportional
+  confirmation, forward instead of approve above their authority.
+- **External accountant** — read-only: audit trail and export.
+
+Tabs (Início / Pagar / Receber / Caixa / Auditoria) instead of one long
+page; home is a prioritized decision queue per role; exhaustive detail
+(cadence messages, UR agenda, working capital, audit) sits one layer
+down. Feedback happens at the point of action (toast + undo); the audit
+trail is the record, not the feedback.
+
 ## Run it
 
 Fastest: open the [live demo](https://bruno-o-costa.github.io/clara-conta-cashflow-cockpit/).

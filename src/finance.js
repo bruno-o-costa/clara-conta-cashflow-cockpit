@@ -55,9 +55,12 @@
       var outflow = 0;
       receivables.forEach(function (r) {
         if (r.status !== "open") return;
-        var effectiveDay = opts.anticipate ? 0 : r.dueInDays;
+        var isCard = r.type === "cartao" || !r.type;
+        var due = r.dueInDays + (!isCard && opts.delayDays ? opts.delayDays : 0);
+        var pull = opts.anticipate && isCard;
+        var effectiveDay = pull ? 0 : due;
         if (Math.floor(effectiveDay / 7) === w) {
-          inflow += opts.anticipate
+          inflow += pull
             ? anticipation(r.amount, opts.anticipationRate || 0.019, r.dueInDays).net
             : r.amount;
         }
@@ -209,7 +212,12 @@
           " na semana " + lowest.week + ". Antecipar recebíveis ou renegociar vencimentos resolve sem cheque especial.",
       });
     }
-    return out;
+    var seen = {};
+    return out.filter(function (i) {
+      if (seen[i.title]) return false;
+      seen[i.title] = true;
+      return true;
+    });
   }
 
   // Pix cobrança com vencimento (COBV): the amount due is computed when the
@@ -324,13 +332,11 @@
   // (cheque especial) always last. Every lever names its numbers.
   function prescriptiveForecast(state, weeks, options) {
     var opts = options || {};
-    var receivables = state.receivables.map(function (r) {
-      if (!opts.delayDays || r.type === "cartao" || r.status !== "open") return r;
-      var copy = Object.assign({}, r);
-      copy.dueInDays = r.dueInDays + opts.delayDays;
-      return copy;
+    var buckets = forecast(state.balance, state.receivables, state.payables, weeks || 13, {
+      delayDays: opts.delayDays || 0,
+      anticipate: !!opts.anticipate,
+      anticipationRate: state.anticipationRate,
     });
-    var buckets = forecast(state.balance, receivables, state.payables, weeks || 13, {});
     var tight = buckets.reduce(function (m, w) {
       return w.closingBalance < m.closingBalance ? w : m;
     }, buckets[0]);
@@ -446,6 +452,23 @@
     };
   }
 
+  // Role-based approval authority (alçada): the profile switcher is not
+  // cosmetic — it changes what the person may do. Analyst approves up to
+  // the auto threshold and forwards the rest; treasury up to manager
+  // threshold; CFO any amount; external accountant is read-only.
+  function canApprove(role, amount, policy) {
+    if (role === "contador") return { allowed: false, reason: "perfil somente leitura" };
+    if (role === "cfo") return { allowed: true, reason: "alçada total" };
+    if (role === "tesouraria") {
+      return amount <= policy.managerUpTo
+        ? { allowed: true, reason: "dentro da alçada da tesouraria" }
+        : { allowed: false, reason: "acima da alçada da tesouraria — encaminhar ao CFO" };
+    }
+    return amount <= policy.autoApproveUpTo
+      ? { allowed: true, reason: "dentro da alçada do analista" }
+      : { allowed: false, reason: "acima da alçada do analista — encaminhar" };
+  }
+
   var api = {
     formatBRL: formatBRL,
     cobvAmount: cobvAmount,
@@ -464,6 +487,7 @@
     prescriptiveForecast: prescriptiveForecast,
     collectionPlan: collectionPlan,
     riskStatus: riskStatus,
+    canApprove: canApprove,
   };
 
   if (typeof module !== "undefined" && module.exports) {

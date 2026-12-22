@@ -376,7 +376,7 @@
       return '<div class="lever"><div><div class="main"><span class="rank">' + (i + 1) + "</span>" + l.title + "</div>" +
         '<div class="meta">' + l.detail + "</div>" +
         (action ? '<div class="actions" style="margin-top:9px">' + action + "</div>" : "") + confirm + "</div>" +
-        '<div class="cost"><b>' + (l.cost > 0 ? F.formatBRL(l.cost) : "R$ 0") + "</b>cobre " + F.formatBRL(l.covers) + "</div></div>";
+        '<div class="cost">custo <b>' + (l.cost > 0 ? F.formatBRL(l.cost) : "R$ 0") + "</b>cobre " + F.formatBRL(l.covers) + " do buraco</div></div>";
     }).join("");
     el("prescription").innerHTML =
       '<h3 style="margin:16px 0 4px;font-size:14px">Prescrição: fechar o buraco de ' + F.formatBRL(pf.gap) +

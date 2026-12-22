@@ -195,3 +195,6 @@ button:focus-visible, select:focus-visible, input:focus-visible, summary:focus-v
 }
 
 .home-title { margin: 2px 0 10px; font-size: 19px; }
+
+.row.flash { background: var(--amber-soft); border-radius: 10px; transition: background .4s; }
+.tab-panel [id] { scroll-margin-top: 18px; }

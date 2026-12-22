@@ -202,7 +202,7 @@
           meta: p.invoice + " · vence em " + p.dueInDays + " dias" +
             (risks.length ? " · " + risks.map(function (r) { return riskLabels[r]; }).join(", ") : "") +
             " · " + auth.reason,
-          tab: "pagar", cta: "Abrir fila",
+          tab: "pagar", anchor: "payables", highlight: p.id, cta: "Abrir fila",
         });
       }
     });
@@ -212,13 +212,13 @@
         items.push({
           title: "Enviar " + rs.pendingDocuments + " documento(s) para liberar " + F.formatBRL(rs.underReview) + " em análise",
           meta: rs.deadlineLabel + " · " + rs.humanSla,
-          tab: "inicio", cta: "Enviar acima",
+          tab: "inicio", anchor: "risk-panel", cta: "Enviar acima",
         });
       } else {
         items.push({
           title: F.formatBRL(rs.underReview) + " em análise — aguardando documento do analista",
           meta: rs.deadlineLabel + " · você só é acionado se escalar",
-          tab: "inicio", cta: "Acompanhar",
+          tab: "inicio", anchor: "risk-panel", cta: "Acompanhar",
         });
       }
     }
@@ -229,7 +229,7 @@
       items.push({
         title: overdue.length + " título(s) vencido(s) aguardando régua — " + F.formatBRL(sum(overdue)),
         meta: overdue.map(function (r) { return r.payer; }).join(", "),
-        tab: "receber", cta: "Cobrar",
+        tab: "receber", anchor: "collection", cta: "Cobrar",
       });
     }
     if (readOnly()) {
@@ -237,19 +237,27 @@
       items.push({
         title: "Exportar trilha de auditoria",
         meta: "Registro completo com perfil e horário de cada ação.",
-        tab: "auditoria", cta: "Abrir auditoria",
+        tab: "auditoria", anchor: "audit", cta: "Abrir auditoria",
       });
     }
     el("decision-queue").innerHTML = items.length ? items.map(function (i) {
       return '<div class="row"><div><div class="main">' + i.title + '</div><div class="meta">' + i.meta +
-        '</div></div><button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") + ">" + i.cta + "</button></div>";
+        '</div></div><button data-goto="' + i.tab + '"' + (i.anchor ? ' data-anchor="' + i.anchor + '"' : "") +
+        (i.highlight ? ' data-highlight="' + i.highlight + '"' : "") + ">" + i.cta + "</button></div>";
     }).join("") : '<p class="hint">Nada esperando você agora.</p>';
     el("decision-queue").querySelectorAll("[data-goto]").forEach(function (btn) {
       btn.addEventListener("click", function () {
         switchTab(btn.dataset.goto);
-        if (btn.dataset.anchor) {
-          var target = el(btn.dataset.anchor);
-          if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+        var target = btn.dataset.anchor ? el(btn.dataset.anchor) : null;
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          if (btn.dataset.highlight) {
+            var row = target.querySelector('[data-row="' + btn.dataset.highlight + '"]');
+            if (row) {
+              row.classList.add("flash");
+              setTimeout(function () { row.classList.remove("flash"); }, 2400);
+            }
+          }
         } else {
           window.scrollTo({ top: 0, behavior: "smooth" });
         }
@@ -339,7 +347,7 @@
       var ddaNote = p.dda ? " · boleto no DDA (débito direto autorizado)" : "";
       var rsNote = p.riscoSacado ? " · risco sacado disponível ao fornecedor" : "";
       var fwdNote = p.forwarded ? " · encaminhado para aprovação" : "";
-      return '<div class="row"><div><div class="main">' + p.supplier + tags + "</div>" +
+      return '<div class="row" data-row="' + p.id + '"><div><div class="main">' + p.supplier + tags + "</div>" +
         '<div class="meta">' + p.invoice + " · " + p.method + " · vence em " + p.dueInDays + " dias" +
         matchNote + ddaNote + rsNote + fwdNote + " · " +
         '<span class="tag tier">' + tierLabels[tier] + "</span></div>" + actions + "</div>" +

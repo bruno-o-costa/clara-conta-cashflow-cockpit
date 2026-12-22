@@ -58,11 +58,16 @@
         var isCard = r.type === "cartao" || !r.type;
         var due = r.dueInDays + (!isCard && opts.delayDays ? opts.delayDays : 0);
         var pull = opts.anticipate && isCard;
-        var effectiveDay = pull ? 0 : due;
+        // Overdue titles (dueInDays < 0) never land in a future week, so the
+        // base scenario implicitly assumes zero recovery — stated in the UI.
+        // opts.collectOverdue simulates the cadence working: 70% recovered
+        // in week 1, same assumption as the prescription lever.
+        var collect = opts.collectOverdue && !isCard && r.dueInDays < 0;
+        var effectiveDay = pull || collect ? 0 : due;
         if (Math.floor(effectiveDay / 7) === w) {
           inflow += pull
             ? anticipation(r.amount, opts.anticipationRate || 0.019, r.dueInDays).net
-            : r.amount;
+            : collect ? r.amount * 0.7 : r.amount;
         }
       });
       payables.forEach(function (p) {
@@ -335,6 +340,7 @@
     var buckets = forecast(state.balance, state.receivables, state.payables, weeks || 13, {
       delayDays: opts.delayDays || 0,
       anticipate: !!opts.anticipate,
+      collectOverdue: !!opts.collectOverdue,
       anticipationRate: state.anticipationRate,
     });
     var tight = buckets.reduce(function (m, w) {

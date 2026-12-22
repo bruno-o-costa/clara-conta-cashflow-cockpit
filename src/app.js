@@ -8,7 +8,8 @@
   var F = window.Finance;
   var state = window.SampleData;
   var role = "cfo";
-  var scenario = { anticipate: false, delayDays: 0 };
+  var scenario = { anticipate: false, delayDays: 0, collectOverdue: false };
+  var confirmAnticipation = false;
   var confirmId = null;
   var rejectId = null;
 
@@ -103,7 +104,8 @@
   function scenarioName() {
     var parts = [];
     if (scenario.delayDays) parts.push("clientes atrasam " + scenario.delayDays + " dias");
-    if (scenario.anticipate) parts.push("com antecipação de cartão");
+    if (scenario.anticipate) parts.push("antecipação de cartão");
+    if (scenario.collectOverdue) parts.push("cobrança recupera 70% dos vencidos");
     return parts.length ? "Cenário: " + parts.join(" + ") : "Cenário base";
   }
 
@@ -323,10 +325,13 @@
       F.formatBRL(state.safetyBuffer) + "</text>" +
       '<path d="' + path + " L" + points[points.length - 1].x + "," + (height - 30) + " L" + points[0].x + "," + (height - 30) + ' Z" fill="rgba(10,99,209,.10)"/>' +
       '<path d="' + path + '" fill="none" stroke="#0a63d1" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' + dots + "</svg>";
-    el("scenario-label").textContent = scenarioName() + " — gráfico, indicadores e prescrição usam o mesmo cenário.";
+    var simulating = scenario.anticipate || scenario.delayDays || scenario.collectOverdue;
+    el("scenario-label").textContent = scenarioName() +
+      (simulating ? " — simulação: nenhum dinheiro se move. Gráfico, indicadores e prescrição usam o mesmo cenário."
+                  : " — vencidos fora do forecast (recuperação zero assumida). Simule a cobrança para ver o efeito da régua.");
     el("forecast-note").textContent = scenario.anticipate
-      ? "Antecipando recebíveis de cartão a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m.: o caixa sobe hoje e o custo aparece no desconto."
-      : "Ligue a antecipação para ver o efeito de trazer os recebíveis de cartão para hoje.";
+      ? "Simulando antecipação a " + (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m. Para executar de verdade, use a alavanca na prescrição abaixo."
+      : "";
   }
 
   function renderPrescription() {
@@ -335,15 +340,75 @@
       el("prescription").innerHTML = '<p class="hint">Neste cenário o caixa fica acima do piso de ' + F.formatBRL(pf.buffer) + " nas 13 semanas. Nenhuma alavanca necessária.</p>";
       return;
     }
+    var leverActions = {
+      "cobrar-vencidos": '<button data-goto="receber" data-anchor="collection">Abrir régua de cobrança</button>',
+      "antecipar-ur-livre": state.anticipationExecuted
+        ? '<span class="tag tier">antecipação executada</span>'
+        : '<button class="approve" data-execute-anticipation="1">Antecipar agora</button>',
+      "negociar-fornecedor": '<button data-lever-request="Renegociação via risco sacado solicitada">Solicitar risco sacado</button>',
+      "capital-giro": '<button data-lever-request="Contratação de capital de giro solicitada">Contratar giro</button>',
+      "cheque-especial": "",
+    };
     var levers = pf.levers.map(function (l, i) {
+      var action = leverActions[l.id] || "";
+      var confirm = "";
+      if (l.id === "antecipar-ur-livre" && confirmAnticipation && !state.anticipationExecuted) {
+        var free = F.agendaSummary(state.receivables).reduce(function (sum, u) { return sum + u.free; }, 0);
+        var gross = Math.min(free, pf.gap || free);
+        var ant = F.anticipation(gross, state.anticipationRate, 30);
+        confirm = '<div class="confirm-box" style="color:var(--ink);background:var(--primary-soft);border-color:#c4dcf7">' +
+          "Executar de verdade: antecipar " + F.formatBRL(gross) + " da parcela livre a " +
+          (state.anticipationRate * 100).toFixed(1).replace(".", ",") + "% a.m. · desconto " + F.formatBRL(ant.discount) +
+          " · <b>" + F.formatBRL(ant.net) + " caem hoje</b>. Operação financeira não tem desfazer." +
+          '<div class="actions"><button class="approve" data-confirm-anticipation="' + gross + '">Confirmar antecipação</button>' +
+          '<button data-cancel-anticipation="1">Voltar</button></div></div>';
+      }
       return '<div class="lever"><div><div class="main"><span class="rank">' + (i + 1) + "</span>" + l.title + "</div>" +
-        '<div class="meta">' + l.detail + "</div></div>" +
+        '<div class="meta">' + l.detail + "</div>" +
+        (action ? '<div class="actions" style="margin-top:9px">' + action + "</div>" : "") + confirm + "</div>" +
         '<div class="cost"><b>' + (l.cost > 0 ? F.formatBRL(l.cost) : "R$ 0") + "</b>cobre " + F.formatBRL(l.covers) + "</div></div>";
     }).join("");
     el("prescription").innerHTML =
       '<h3 style="margin:16px 0 4px;font-size:14px">Prescrição: fechar o buraco de ' + F.formatBRL(pf.gap) +
       " da semana " + pf.tightWeek + " (" + scenarioName().toLowerCase() + ")</h3>" +
-      '<p class="hint">Ordenadas da mais barata para a mais cara.</p>' + levers;
+      '<p class="hint">Ordenadas da mais barata para a mais cara. Simular é nos toggles acima; executar é aqui.</p>' + levers;
+    el("prescription").querySelectorAll("[data-goto]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        switchTab(btn.dataset.goto);
+        var t = el(btn.dataset.anchor);
+        if (t) t.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+    el("prescription").querySelectorAll("[data-lever-request]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        log(btn.dataset.leverRequest);
+        toast(btn.dataset.leverRequest + " — registrado na auditoria.");
+        render();
+      });
+    });
+    el("prescription").querySelectorAll("[data-execute-anticipation]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmAnticipation = true; render(); });
+    });
+    el("prescription").querySelectorAll("[data-cancel-anticipation]").forEach(function (btn) {
+      btn.addEventListener("click", function () { confirmAnticipation = false; render(); });
+    });
+    el("prescription").querySelectorAll("[data-confirm-anticipation]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var gross = Number(btn.dataset.confirmAnticipation);
+        var ant = F.anticipation(gross, state.anticipationRate, 30);
+        state.anticipationExecuted = { gross: gross, discount: ant.discount, net: ant.net };
+        state.balance += ant.net;
+        state.receivables.forEach(function (r) {
+          if (r.type === "cartao" && r.status === "open") r.status = "anticipated";
+        });
+        scenario.anticipate = false;
+        el("anticipate-toggle").checked = false;
+        confirmAnticipation = false;
+        log("Antecipação executada: " + F.formatBRL(gross) + " brutos · desconto " + F.formatBRL(ant.discount) + " · " + F.formatBRL(ant.net) + " creditados hoje");
+        toast("Antecipação executada: " + F.formatBRL(ant.net) + " caíram hoje.");
+        render();
+      });
+    });
   }
 
   function renderPayables() {
@@ -664,6 +729,11 @@
   el("anticipate-toggle").addEventListener("change", function (event) {
     scenario.anticipate = event.target.checked;
     log("Cenário: antecipação " + (scenario.anticipate ? "ligada" : "desligada"));
+    render();
+  });
+  el("collect-toggle").addEventListener("change", function (event) {
+    scenario.collectOverdue = event.target.checked;
+    log("Cenário: recuperação de vencidos " + (scenario.collectOverdue ? "ligada" : "desligada"));
     render();
   });
   el("stress-toggle").addEventListener("change", function (event) {

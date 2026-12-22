@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conta PJ — Cashflow Cockpit (protótipo)</title>
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <header class="topbar">
@@ -94,8 +94,9 @@
         <div class="card-head">
           <h2>Forecast de caixa — 13 semanas <button type="button" class="info-btn" aria-label="Mais informações" data-info="Projeção semanal de saldo a partir de contas a pagar aprovadas, recebíveis abertos e premissas de recorrência. O piso de segurança cobre folha, aluguel e impostos. A prescrição ordena as alavancas por custo em reais por real coberto; cheque especial sempre por último.">i</button></h2>
           <span>
-            <label class="toggle"><input type="checkbox" id="stress-toggle" /> Cenário: clientes atrasam 15 dias</label>
-            <label class="toggle"><input type="checkbox" id="anticipate-toggle" /> Antecipar recebíveis de cartão</label>
+            <label class="toggle"><input type="checkbox" id="stress-toggle" /> Simular: clientes atrasam 15 dias</label>
+            <label class="toggle"><input type="checkbox" id="anticipate-toggle" /> Simular: antecipação de cartão</label>
+            <label class="toggle"><input type="checkbox" id="collect-toggle" /> Simular: cobrança recupera vencidos</label>
           </span>
         </div>
         <p class="hint" id="scenario-label"></p>
@@ -132,8 +133,8 @@
 
   <footer>Protótipo independente, dados fictícios, sem afiliação com a Clara.</footer>
 
-  <script src="src/finance.js?v=10"></script>
-  <script src="src/data.js?v=10"></script>
-  <script src="src/app.js?v=10"></script>
+  <script src="src/finance.js?v=11"></script>
+  <script src="src/data.js?v=11"></script>
+  <script src="src/app.js?v=11"></script>
 </body>
 </html>

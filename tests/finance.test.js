@@ -223,3 +223,16 @@ test("risk review only asks for what the institution does not have, deadline col
   assert.ok(done.deadlineLabel.includes("4h úteis"));
   assert.ok(done.status.includes("documentação completa"));
 });
+
+test("overdue titles are excluded from base forecast; collectOverdue simulates 70% recovery in week 1", () => {
+  const base = F.forecast(state.balance, state.receivables, state.payables, 13, {});
+  const collected = F.forecast(state.balance, state.receivables, state.payables, 13, { collectOverdue: true });
+  const overdueTotal = state.receivables
+    .filter((r) => r.status === "open" && r.type !== "cartao" && r.dueInDays < 0)
+    .reduce((s, r) => s + r.amount, 0);
+  assert.ok(overdueTotal > 0);
+  assert.equal(Math.round(collected[0].inflow - base[0].inflow), Math.round(overdueTotal * 0.7));
+  const pf = F.prescriptiveForecast(state, 13, { collectOverdue: true });
+  const pfBase = F.prescriptiveForecast(state, 13, {});
+  assert.ok(pf.gap < pfBase.gap, "effective collection shrinks the gap");
+});

@@ -245,3 +245,11 @@ test("concentration ranks clients by open receivables share", () => {
   const sumShares = conc.ranked.reduce((s, r) => s + r.share, 0);
   assert.ok(Math.abs(sumShares - 1) < 0.001);
 });
+
+test("policy agent recommends reject/review/approve with reasons", () => {
+  const dup = state.payables.find((p) => F.payableRisks(p, state.payables).includes("duplicate-invoice"));
+  if (dup) assert.equal(F.policyAgent(dup, state.payables).recommendation, "reject");
+  const clean = state.payables.find((p) => F.payableRisks(p, state.payables).length === 0);
+  assert.equal(F.policyAgent(clean, state.payables).recommendation, "approve");
+  assert.ok(F.policyAgent(clean, state.payables).reason.length > 10);
+});

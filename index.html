@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Conta PJ — Cashflow Cockpit (protótipo)</title>
-  <link rel="stylesheet" href="styles.css?v=26" />
+  <link rel="stylesheet" href="styles.css?v=27" />
 </head>
 <body>
   <header class="topbar">
@@ -40,6 +40,21 @@
       <p class="hint" id="home-subtitle" style="margin:-6px 0 14px"></p>
       <section id="hero"></section>
       <section class="kpis" id="kpis"></section>
+      <section class="card analyst-card">
+        <h2>Analista Financeiro <span class="tag tier">IA</span></h2>
+        <p class="hint">Pergunte sobre caixa, recebíveis e aprovações. IA simulada neste protótipo (regras + dados de exemplo); em produção, modelo sobre os dados da empresa. O agente recomenda — você decide.</p>
+        <div id="analyst-log" class="analyst-log"></div>
+        <div class="analyst-questions">
+          <button data-question="caixa">Por que o caixa aperta?</button>
+          <button data-question="devem">Quem me deve mais?</button>
+          <button data-question="antecipar">Vale antecipar recebíveis?</button>
+          <button data-question="aprovar">O que aguarda minha aprovação?</button>
+        </div>
+        <form id="analyst-form" class="analyst-form">
+          <input id="analyst-input" placeholder="Pergunte em português…" aria-label="Pergunta para o Analista Financeiro" />
+          <button type="submit">Perguntar</button>
+        </form>
+      </section>
 
       <section class="card risk-card">
         <div class="card-head">
@@ -144,8 +159,8 @@
 
   <footer>Protótipo independente, dados fictícios, sem afiliação com a Clara.</footer>
 
-  <script src="src/finance.js?v=26"></script>
-  <script src="src/data.js?v=26"></script>
-  <script src="src/app.js?v=26"></script>
+  <script src="src/finance.js?v=27"></script>
+  <script src="src/data.js?v=27"></script>
+  <script src="src/app.js?v=27"></script>
 </body>
 </html>

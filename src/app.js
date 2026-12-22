@@ -656,7 +656,10 @@
           p.supplier + " " + F.formatBRL(p.amount) + '">Aprovar</button>' +
           '<button data-reject="' + p.id + '">Rejeitar</button></div>';
       }
+      var agent = F.policyAgent(p, state.payables);
+      var agentLabels = { approve: "agente: aprovar", review: "agente: revisar", reject: "agente: rejeitar" };
       var chips = '<span class="chip">' + p.invoice + '</span><span class="chip">' + p.method + "</span>" +
+        '<span class="chip agent-' + agent.recommendation + '" title="' + agent.reason + '">' + agentLabels[agent.recommendation] + "</span>" +
         (p.match ? '<span class="chip">conferência: ' + p.match + "</span>" : "") +
         (p.dda ? '<span class="chip">DDA</span>' : "") +
         (p.riscoSacado ? '<span class="chip">risco sacado</span>' : "");
@@ -1031,6 +1034,57 @@
     });
   }
 
+  var analystLog = [];
+  function analystAnswer(topic) {
+    var pf = F.prescriptiveForecast(state, scenario, buffer);
+    var conc = F.concentration(state.receivables);
+    var overdue = state.receivables.filter(function (r) { return r.status === "open" && r.dueInDays < 0; });
+    var overdueTotal = overdue.reduce(function (sum, r) { return sum + r.amount; }, 0);
+    if (topic === "caixa") {
+      return pf.gap > 0
+        ? "O caixa fura o piso de " + F.formatBRL(buffer) + " na semana " + pf.tightWeek + ", com buraco de " +
+          F.formatBRL(pf.gap) + " e pior saldo de " + F.formatBRL(pf.worstBalance) +
+          ". A causa é descasamento: pagamentos concentrados antes das entradas de cartão. A prescrição na aba Caixa ordena as saídas da mais barata para a mais cara."
+        : "Com o estado atual, o caixa não fura o piso de " + F.formatBRL(buffer) +
+          " nas próximas 13 semanas. Pior saldo projetado: " + F.formatBRL(pf.worstBalance) + ".";
+    }
+    if (topic === "devem") {
+      return conc.top
+        ? "Seu maior devedor é " + conc.top.payer + ": " + F.formatBRL(conc.top.amount) + " (" +
+          Math.round(conc.top.share * 100) + "% do a receber). Vencidos somam " + F.formatBRL(overdueTotal) +
+          " em " + overdue.length + " títulos — a régua de cobrança está na aba Receber."
+        : "Nenhum recebível aberto no momento.";
+    }
+    if (topic === "antecipar") {
+      var free = F.agendaSummary(state.receivables).reduce(function (sum, u) { return sum + u.free; }, 0);
+      var ant = F.anticipation(Math.min(pf.gap || free, free), state.anticipationRate, 30);
+      return free > 0
+        ? "Você tem " + F.formatBRL(free) + " livres na agenda de cartão. Antecipar " + F.formatBRL(ant.gross || Math.min(pf.gap || free, free)) +
+          " custa " + F.formatBRL(ant.discount) + " de desconto e credita " + F.formatBRL(ant.net) +
+          " hoje — bem mais barato que cheque especial. Dá para antecipar só uma parte, na aba Receber."
+        : "Não há parcela livre para antecipar agora — o que existe está com gravame.";
+    }
+    var pending = state.payables.filter(function (x) { return x.status === "pending"; });
+    var flagged = pending.filter(function (x) { return F.payableRisks(x, state.payables).length; });
+    return pending.length + " pagamentos aguardam aprovação (" +
+      F.formatBRL(pending.reduce(function (sum, x) { return sum + x.amount; }, 0)) + "), " +
+      flagged.length + " com alerta do Agente de Políticas. A fila priorizada está na Visão geral e o detalhe em Pagar.";
+  }
+  function askAnalyst(question, topic) {
+    var t = topic || (/caixa|aperto|furo|piso/.test(question.toLowerCase()) ? "caixa"
+      : /deve|receb|cliente|vencid/.test(question.toLowerCase()) ? "devem"
+      : /antecip/.test(question.toLowerCase()) ? "antecipar" : "aprovar");
+    analystLog.push({ q: question, a: analystAnswer(t) });
+    renderAnalyst();
+  }
+  function renderAnalyst() {
+    var logEl = el("analyst-log");
+    if (!logEl) return;
+    logEl.innerHTML = analystLog.map(function (entry) {
+      return '<div class="analyst-q">' + entry.q + '</div><div class="analyst-a">' + entry.a + "</div>";
+    }).join("");
+  }
+
   function render() {
     applyRoleLayout();
     el("company-name").textContent = state.company + " · " + roleLabels[role];
@@ -1183,6 +1237,16 @@
       ? "Prévia: cobrança Pix de " + F.formatBRL(amount) + " vencendo em " + (days || 0) +
         " dias, com multa de 2% e juros de 1% a.m. calculados na leitura do QR Code."
       : "";
+  });
+  document.querySelectorAll("[data-question]").forEach(function (btn) {
+    btn.addEventListener("click", function () { askAnalyst(btn.textContent, btn.dataset.question); });
+  });
+  el("analyst-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    var q = el("analyst-input").value.trim();
+    if (!q) return;
+    el("analyst-input").value = "";
+    askAnalyst(q);
   });
   el("new-charge").addEventListener("submit", function (event) {
     event.preventDefault();

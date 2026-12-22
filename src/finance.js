@@ -119,6 +119,24 @@
     return risks;
   }
 
+  // Policy agent (simulated AI in this prototype: deterministic rules over
+  // sample data; in production a model over the client's own history).
+  // It recommends and explains; the human decides — money never moves alone.
+  function policyAgent(payable, allPayables) {
+    var risks = payableRisks(payable, allPayables);
+    if (risks.indexOf("duplicate-invoice") >= 0) {
+      return { recommendation: "reject", reason: "duplicidade provável: a nota " + payable.invoice +
+        " já consta aprovada para " + payable.supplier + ". Recomendo rejeitar e confirmar com o fornecedor." };
+    }
+    if (risks.indexOf("bank-account-changed") >= 0) {
+      return { recommendation: "review", reason: "dados bancários do fornecedor alterados recentemente — padrão clássico de fraude de boleto. Recomendo confirmar por canal conhecido antes de aprovar." };
+    }
+    if (risks.indexOf("amount-outlier") >= 0) {
+      return { recommendation: "review", reason: "valor muito acima do histórico deste fornecedor. Recomendo revisar a nota e o contrato antes de aprovar." };
+    }
+    return { recommendation: "approve", reason: "sem alertas: nota, método e histórico consistentes com a política. Recomendo aprovar dentro da alçada." };
+  }
+
   // Rule-based, explainable insights. Every insight names the numbers behind
   // it: an AI layer the finance team cannot audit is an AI layer they disable.
   function insights(state) {
@@ -517,6 +535,7 @@
     forecast: forecast,
     approvalTier: approvalTier,
     payableRisks: payableRisks,
+    policyAgent: policyAgent,
     insights: insights,
     prescriptiveForecast: prescriptiveForecast,
     collectionPlan: collectionPlan,

@@ -366,3 +366,14 @@ button.ghost:hover { background: var(--primary-soft); filter: none; }
 .aging { margin-bottom: 14px; }
 .aging-bar { display: flex; height: 12px; border-radius: 999px; overflow: hidden; background: #eceff1; }
 .aging-seg { height: 100%; }
+.chip.agent-approve { background: #e3f6d8; color: #2f6b12; }
+.chip.agent-review { background: #fdf0d5; color: #8a5a00; }
+.chip.agent-reject { background: #fbe3e1; color: #a31d14; }
+.analyst-card { margin-top: 16px; }
+.analyst-log { display: grid; gap: 8px; margin: 10px 0; }
+.analyst-q { justify-self: end; background: #0a63d1; color: #fff; padding: 8px 12px; border-radius: 14px 14px 4px 14px; max-width: 85%; font-size: 14px; }
+.analyst-a { justify-self: start; background: #f1f4f6; color: #1f2223; padding: 10px 12px; border-radius: 14px 14px 14px 4px; max-width: 92%; font-size: 14px; line-height: 1.45; }
+.analyst-questions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.analyst-questions button { background: #fff; border: 1px solid #cfd8de; color: #0a63d1; border-radius: 999px; padding: 7px 12px; font-size: 13px; cursor: pointer; }
+.analyst-form { display: flex; gap: 8px; }
+.analyst-form input { flex: 1; padding: 10px 12px; border: 1px solid #cfd8de; border-radius: 10px; font-size: 14px; }

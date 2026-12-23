@@ -1,8 +1,10 @@
-# Clara Conta — Cashflow Cockpit (prototype)
+# Clara Conta (prototype)
+
+Conta, pagamentos e recebíveis com IA · protótipo independente
 
 A working prototype of the product I would want a Brazilian company to open
 every morning: its payment account, its payables and its receivables in one
-place, with a 12-week cash forecast that reacts to every decision.
+place, with a 13-week cash forecast that reacts to every decision.
 
 Built in December 2026 as a hands-on product exercise, with AI coding
 assistance, on sample data. Independent prototype — no affiliation with
@@ -27,7 +29,17 @@ decisions that change it:
   amount outlier vs. that supplier's history.
 - **Receivables** — Pix cobrança, boleto and card settlements, with
   anticipation priced transparently against the alternative the customer
-  actually has (overdraft), not against zero.
+  actually has (overdraft), not against zero. Aging and client
+  concentration sit on top of the queue; a payment promise or agreement
+  is a state, not a note; Pix charges reconcile themselves by txid when
+  the money lands; and anticipation from the UR agenda is partial and
+  editable — anticipate the size of the hole, not the whole agenda.
+- **AI that shows its work** — a policy agent reviews each payment
+  against the company's rules and explains, in plain language, why it
+  needs attention; a financial analyst answers questions over the
+  company's own cash data. Both are labeled simulations in this
+  prototype, and the product rule mirrors the market's: AI signals and
+  explains, people decide and move money.
 - **Prescriptive forecast (v3)** — 13 weeks against a safety buffer
   (payroll + rent + taxes); when cash dips below it, the product ranks the
   levers that close the gap by cost in BRL per real covered: collect
@@ -107,8 +119,9 @@ npm test        # node --test tests/finance.test.js
 
 Covered: anticipation discounting, overdraft comparison, early-pay
 annualized return, weekly forecast bucketing (with and without
-anticipation), approval tiers, duplicate/bank-change risk flags, and
-insight generation.
+anticipation), approval tiers, duplicate/bank-change risk flags,
+aging buckets, client concentration ranking, policy-agent
+recommendations, and insight generation.
 
 ## Structure
 
